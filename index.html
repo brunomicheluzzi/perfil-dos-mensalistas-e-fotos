@@ -153,7 +153,7 @@ const pic=(id,c='')=>{const p=DB.players[id]?.photo;if(!/^[\w-]+$/.test(p||''))r
 /* no site próprio só o organizador mexe em tudo; no Claude todos que gravam são organizadores */
 const own=()=>db?.owner!==false;
 const ADM=new Set('arr draw mv newm play endm dropm delev tovote close reopen mpay gpay paid delit nobbq arch pick mon scorer own passer lance delc'.split(' ')),ADMD=new Set(['round','paste','check','cfg','fees','move','goal','bbq','lance','cash','ngrupo']);
-const may=d=>own()||!(ADM.has(d.a)||(d.a==='dlg'&&(ADMD.has(d.i)||(d.i==='player'&&d.v!==S.me)))||d.a==='limpar'||d.a==='setme'||(d.a==='dlg'&&d.i==='me')||(['pres','bb'].includes(d.a)&&d.i!==S.me));
+const may=d=>own()||!(ADM.has(d.a)||(d.a==='dlg'&&(ADMD.has(d.i)||(d.i==='player'&&d.v!==S.me)))||['limpar','tiragr','voltagr'].includes(d.a)||d.a==='setme'||(d.a==='dlg'&&d.i==='me')||(['pres','bb'].includes(d.a)&&d.i!==S.me));
 const limit=()=>{if(!own())main.querySelectorAll('[data-a]').forEach(b=>{if(may(b.dataset))return;if(b.dataset.a==='pick'||b.dataset.i==='move'||b.matches('.pri[aria-pressed],.on')){const x=document.createElement('span');x.innerHTML=b.innerHTML;x.className=b.dataset.i==='move'?'li':'tag';b.replaceWith(x)}else b.remove()})};
 const posn=p=>p.fn||(p.pos==='G'?'Goleiro':'Linha');
 const month=()=>S.mon||ds(new Date()).slice(0,7);
@@ -284,7 +284,9 @@ const selWd=v=>`<label for="f-wd">Dia da pelada<select id="f-wd" name="wd">${DIA
 const ft=(t='Salvar')=>`<div class="row"><button class="pri">${t}</button><button type="button" data-a="shut">Cancelar</button></div>`;
 const X='<div class="row"><button data-a="shut">Fechar</button></div>';
 const D={
-grupos:()=>`<h3>Seus grupos</h3>${GR.filter(x=>x.id!==gid).concat({id:gid,name:gn(),wd:cfg().wd}).sort((a,b)=>a.wd-b.wd||a.name.localeCompare(b.name,'pt')).map(x=>`<button style="width:100%;margin-top:6px;justify-content:space-between" data-a="ir" data-i="${e(x.id)}" class="${x.id===gid?'on':''}"><span>${e(x.name)}</span><small>${DIAS[x.wd]||''}</small></button>`).join('')}<div class="row">${own()?'<button class="pri" data-a="dlg" data-i="ngrupo">Criar grupo</button>':''}<button data-a="shut">Fechar</button></div>`,
+grupos:()=>{const eu={id:gid,name:gn(),wd:cfg().wd,time:cfg().time,n:own()?act().length:undefined},l=GR.filter(x=>x.id!==gid).concat({...GR.find(x=>x.id===gid),...eu}).sort((a,b)=>a.wd-b.wd||a.name.localeCompare(b.name,'pt')),on=l.filter(x=>!x.fora||x.id===gid),off=l.filter(x=>x.fora&&x.id!==gid),pode=own()&&db?.tira;
+  const inf=x=>[DIAS[x.wd],x.time&&'às '+x.time,x.n===undefined?'':x.n+(x.n===1?' pessoa':' pessoas')].filter(Boolean).join(', ');
+  return`<h3>Seus grupos</h3>${on.map(x=>`<div class="row" style="flex-wrap:nowrap;margin:6px 0 0"><button style="flex:1;min-width:0;justify-content:flex-start;text-align:left;height:auto" data-a="ir" data-i="${e(x.id)}" class="${x.id===gid?'on':''}"><span>${e(x.name)}<br><small>${e(inf(x))}</small></span></button>${pode&&on.length>1?`<button data-a="tiragr" data-i="${e(x.id)}" data-v="${e(x.name)}" aria-label="Excluir o grupo ${e(x.name)}">Excluir</button>`:''}</div>`).join('')}${pode&&off.length?`<h3 style="margin-top:18px">Excluídos</h3>${off.map(x=>`<div class="li"><span>${e(x.name)}<br><small>${e(inf(x))}</small></span><button data-a="voltagr" data-i="${e(x.id)}">Trazer de volta</button></div>`).join('')}`:''}<div class="row">${own()?'<button class="pri" data-a="dlg" data-i="ngrupo">Criar grupo</button>':''}<button data-a="shut">Fechar</button></div>`},
 ngrupo:()=>`<form><h3>Criar grupo</h3>${inp('name','Nome do grupo','','text','required maxlength="40" placeholder="Limitados FC"')}<div class="two">${selWd(1)}${inp('time','Horário','','time')}</div>${inp('place','Local','','text','maxlength="80"')}<label for="f-txt">Jogadores, um por linha<textarea id="f-txt" name="txt" rows="6" placeholder="Cole a lista do WhatsApp"></textarea></label>${act().length?`<label class="ck" for="f-copy"><input type="checkbox" id="f-copy" name="copy">Trazer também os ${act().length} de ${e(gn())}</label>`:''}<p class="mut">Quem não tiver “diarista” na linha entra como mensalista. Cada grupo tem elenco, mensalidade, caixa e ranking separados.</p>${ft('Criar grupo')}</form>`,
 rk:()=>`<h3>Ranking</h3>${Object.entries(RK).map(([i,x])=>`<button style="width:100%;margin-top:6px;justify-content:flex-start" data-a="setrk" data-i="${i}" class="${S.metric===i?'on':''}">${x[0]}</button>`).join('')}${X}`,
 per:()=>{const ys=[...new Set([ds(new Date()).slice(0,4),...rounds().map(x=>x.k.slice(0,4))])].sort().reverse(),b=(p,t,y=yr())=>{const on=y===yr()&&p===S.pp,q=y==='tudo'?'tudo':y+(p?'-'+p:'');return`<button data-a="setper" data-i="${p}" data-v="${y}" class="${on?'on':''}" ${p&&!rounds().some(x=>inP(x.k,q))?'disabled':''}>${t}</button>`};
@@ -350,6 +352,9 @@ const A={
 inst(){db.instalar().then(ok=>ok||toast('Use o menu do navegador, como explicado acima.'))},
 tab(d){if(d.i==='resenha'&&S.tab==='resenha'&&d.n)S.res='';S.tab=d.i;try{history.replaceState(null,'','#'+d.i)}catch{}render();scrollTo(0,0)},
 ir(d){shut();if(d.i!==gid)vai(d.i)},
+tiragr(d){if(!sure('gr'+d.i,'Toque de novo para excluir '+d.v+'.'))return;const outro=GR.find(x=>x.id!==d.i&&!x.fora);if(!outro)return toast('Você precisa ficar com pelo menos um grupo.');
+  db.tira(d.i,true).then(()=>{toast(d.v+' excluído');if(d.i===gid)vai(outro.id)}).catch(err)},
+voltagr(d){db.tira(d.i,false).then(()=>toast('Grupo de volta')).catch(err)},
 dlg(d){S.eu=0;open_(d.i,d.v||'')},shut,
 wk(d){S.date=add(cur(),+d.i);S.pick=null;sub();render()},
 novo(){S.eu=1;open_('player','')},

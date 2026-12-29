@@ -44,6 +44,14 @@ await o.click('#gname');await o.click('dialog [data-i=ngrupo]');await o.fill('#f
 ok('foto vai junto para o grupo novo',await o.locator('main img.av').first().waitFor().then(()=>true,()=>false));
 const l2=o.url().split('#')[0];await a.goto(l2);ok('amigo entra no segundo grupo',await has(a,'Nenhuma pelada marcada'));await a.click('#gname');ok('amigo troca de grupo',await a.locator('dialog [data-a=ir]').nth(1).waitFor().then(()=>true,()=>false)&&await a.locator('dialog [data-i=ngrupo]').count()===0);
 await o.click('text=Excluir todos menos eu');await o.click('dialog [data-a=setme] >> text=Bruno');for(let n=0;n<2;n++)await o.click('text=Excluir todos menos eu');ok('excluir todos deixa só o organizador',await has(o,'Mensalistas (1)')&&await has(o,'Diaristas (0)')&&await has(o,'Bruno'));
+const g1=new URL(link).searchParams.get('g'),g2=new URL(l2).searchParams.get('g'),lin=g=>o.locator('dialog .row',{has:o.locator('[data-a=ir][data-i="'+g+'"]')});
+await o.waitForTimeout(800);await o.click('#gname');ok('lista mostra quantas pessoas tem cada grupo',await lin(g2).getByText(/1 pessoa$/).waitFor().then(()=>true,()=>false));await o.screenshot({path:OUT+'/g1.png'});
+ok('amigo não exclui grupo',await a.locator('[data-a=tiragr]').count()===0);
+await lin(g2).locator('[data-a=tiragr]').click();await o.waitForTimeout(300);ok('um toque só não exclui',o.url().includes(g2));await lin(g2).locator('[data-a=tiragr]').click();ok('excluir o grupo aberto leva ao outro',await o.waitForURL(link+'**').then(()=>true,()=>false));
+await a.goto(l2);ok('amigo não entra em grupo excluído',await has(a,'Grupo encerrado'));
+await o.click('#gname');await o.locator('dialog [data-a=voltagr]').waitFor();ok('com um grupo só não dá para excluir',await o.locator('[data-a=tiragr]').count()===0);await o.screenshot({path:OUT+'/g2.png'});
+await o.click('[data-a=voltagr]');ok('grupo volta',await lin(g2).locator('[data-a=tiragr]').waitFor().then(()=>true,()=>false));
+await lin(g2).locator('[data-a=tiragr]').click();await lin(g2).locator('[data-a=tiragr]').click();ok('exclui um grupo que não está aberto',await o.locator('[data-a=voltagr]').waitFor().then(()=>true,()=>false)&&o.url().includes(g1));
 const i=await novo('intruso');await i.goto('http://localhost:5055/');await i.click('#entrar');ok('outro Google não vira organizador',await has(i,'não é a do organizador'));
 const o2=await novo('dono');await o2.goto('http://localhost:5055/');await o2.click('#entrar');await o2.waitForURL(link+'**').then(()=>ok('organizador volta em outro celular',true),()=>ok('organizador volta em outro celular',false));
 await b.close();srv.close();console.log(bad?bad+' falha(s)':'tudo certo');process.exit(bad?1:0)})().catch(e=>{console.log('FALHOU',e.message.slice(0,600));process.exit(1)})

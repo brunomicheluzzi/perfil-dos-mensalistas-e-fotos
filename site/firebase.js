@@ -26,10 +26,10 @@ export async function open(main,{onPhoto,onError,onGroups}){
   const ir=g=>{guard(()=>localStorage.quartaGrupo=g);const u=new URL(loc);u.search='?g='+g;u.hash='';location.replace(u)};
   const login=async()=>{const{user}=await google();
     const l=await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',user.uid)));
-    const ids=l.docs.map(x=>x.id),ult=guard(()=>localStorage.quartaGrupo);
-    if(ids.includes(ult))return ir(ult);
+    const todos=await Promise.all(l.docs.map(async x=>({id:x.id,...(await F.getDoc(F.doc(fs,'grupos/'+x.id+'/meta/config'))).data()}))),vivos=todos.filter(x=>!x.fora),ult=guard(()=>localStorage.quartaGrupo);
+    if(vivos.some(x=>x.id===ult))return ir(ult);
     // Celular novo: abre o primeiro grupo criado (só os seguintes têm data de criação).
-    if(ids.length){const q=await Promise.all(ids.map(async id=>[(await F.getDoc(F.doc(fs,'grupos/'+id+'/meta/config'))).data()?.ts||0,id]));return ir(q.sort((a,b)=>a[0]-b[0])[0][1])}
+    if(todos.length)return ir((vivos.length?vivos:todos).sort((a,b)=>(a.ts||0)-(b.ts||0))[0].id);
     const d=await F.getDoc(F.doc(fs,'sistema/dono'));
     if(d.exists())throw{code:'outro-dono'};
     const g=codigo(),b=F.writeBatch(fs);
@@ -45,6 +45,11 @@ export async function open(main,{onPhoto,onError,onGroups}){
     b.onclick=vai(google,'Abrindo o Google…');document.getElementById('semconta').onclick=vai(()=>U.signInAnonymously(auth),'Entrando…');return para()}
   const grupo=await F.getDoc(F.doc(fs,'grupos',code));
   if(!grupo.exists()){guard(()=>localStorage.removeItem('quartaGrupo'));return porta('Link inválido','Peça ao organizador para mandar o convite de novo.')}
+  const meu=grupo.data().dono===auth.currentUser.uid,ficha=async id=>(await F.getDoc(F.doc(fs,'grupos/'+id+'/meta/config'))).data()||{};
+  // Grupo excluído pelo organizador: amigos não entram mais; o organizador vai para outro grupo dele.
+  if((await ficha(code).catch(()=>({}))).fora){guard(()=>localStorage.removeItem('quartaGrupo'));
+    if(meu){const l=await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',auth.currentUser.uid)));for(const x of l.docs)if(!(await ficha(x.id)).fora){ir(x.id);return para()}}
+    else return porta('Grupo encerrado','O organizador encerrou este grupo. Peça a ele o convite do grupo novo.')}
   guard(()=>localStorage.quartaGrupo=code);
   const uid=auth.currentUser.uid,base='grupos/'+code+'/',erro=x=>({code:x?.code==='permission-denied'?'invalid_argument':x?.code||'unavailable'});
   // Sem sinal na quadra o Firestore guarda e envia depois; não deixa a tela esperando.
@@ -55,13 +60,16 @@ export async function open(main,{onPhoto,onError,onGroups}){
   const fotos={};
   // Organizador vê todos os seus grupos; amigo vê os grupos cujos convites já abriu neste celular.
   const dono=grupo.data().dono===uid,vistos=new Set(guard(()=>JSON.parse(localStorage.quartaGrupos||'[]'),[]));vistos.add(code);guard(()=>localStorage.quartaGrupos=JSON.stringify([...vistos]));
-  (async()=>{if(dono)(await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',uid)))).docs.forEach(x=>vistos.add(x.id));
-    const l=await Promise.all([...vistos].map(async id=>{try{if(!(await F.getDoc(F.doc(fs,'grupos',id))).exists())return null;const c=(await F.getDoc(F.doc(fs,'grupos/'+id+'/meta/config'))).data()||{};return{id,name:c.name||'Futebol',wd:c.wd??3}}catch{return null}}));onGroups(l.filter(Boolean),code)})().catch(()=>{});
+  const lista=async()=>{if(dono)(await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',uid)))).docs.forEach(x=>vistos.add(x.id));
+    const l=await Promise.all([...vistos].map(async id=>{try{if(!(await F.getDoc(F.doc(fs,'grupos',id))).exists())return null;const c=await ficha(id);if(c.fora&&!dono)return null;const n=dono?(await F.getDocs(F.collection(fs,'grupos/'+id+'/players')).catch(()=>null))?.docs.filter(x=>!x.data().old).length:undefined;return{id,name:c.name||'Futebol de '+['domingo','segunda','terça','quarta','quinta','sexta','sábado'][c.wd??3],wd:c.wd??3,time:c.time||'',n,fora:!!c.fora}}catch{return null}}));onGroups(l.filter(Boolean),code)};
+  lista().catch(()=>{});
   onGroups([],code);
   const cria=async(o,pl)=>{const g=codigo(),b0='grupos/'+g+'/';await F.setDoc(F.doc(fs,'grupos',g),{dono:uid});const b=F.writeBatch(fs);b.set(F.doc(fs,b0+'meta/config'),{...o,ts:Date.now()});pl.forEach(([k,p])=>b.set(F.doc(fs,b0+'players/'+k),p));await b.commit();
     for(const[,p]of pl)if(p.photo){const d=await F.getDoc(F.doc(fs,base+'photos/'+p.photo)).catch(()=>null);if(d?.exists())await F.setDoc(F.doc(fs,b0+'photos/'+p.photo),d.data()).catch(()=>{})}
     return g};
-  return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:dono,cria,vai:ir,
+  // Excluir só esconde o grupo: nada é apagado e dá para trazer de volta.
+  const tira=async(id,fora)=>{await F.setDoc(F.doc(fs,'grupos/'+id+'/meta/config'),{fora},{merge:true});await lista()};
+  return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:dono,cria,vai:ir,tira,
     link:loc.origin+loc.pathname+'?g='+code,
     nome:auth.currentUser.displayName||'',anonimo:auth.currentUser.isAnonymous,
     // Liga o perfil feito sem conta ao Google da pessoa, sem perder nada.
