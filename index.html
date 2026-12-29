@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Futebol de quarta</title>
-<meta name="claude:search" content="App para organizar a pelada semanal de quarta-feira. O grupo confirma presença, sorteia times, marca gols e assistências com cronômetro ao vivo, dá notas, guarda a ficha e a foto de cada um, controla mensalistas e caixa, combina o churrasco e acompanha ranking, seleção da rodada e raio-X. Visual escuro em azul-petróleo e verde-água. Também: app de futebol entre amigos, racha, baba, no estilo Chega+.">
+<meta name="claude:search" content="App para organizar peladas semanais, com um ou mais grupos por dia da semana. Cada grupo confirma presença, sorteia times, marca gols e assistências com cronômetro ao vivo, dá notas, guarda a ficha e a foto de cada um, controla mensalistas e caixa, combina o churrasco e acompanha ranking, seleção da rodada e raio-X. Visual escuro em azul-petróleo e verde-água. Também: app de futebol entre amigos, racha, baba, no estilo Chega+.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap">
 <style>
@@ -11,7 +11,7 @@ body{color-scheme:dark;margin:0;min-height:100vh;background:linear-gradient(#101
 h1,h2,h3,.num{font-family:Lato,system-ui,sans-serif;font-weight:700;line-height:1.15;margin:0}
 h1{font-size:clamp(28px,7vw,40px)}h2{font-size:23px;margin:32px 0 10px}h3{font-size:19px}p{margin:6px 0}
 .w{max-width:860px;margin:auto;padding-inline:16px}
-header{background:var(--bar);border-bottom:1px solid #4c5663}header small{display:block;font-size:15px}
+header{background:var(--bar);border-bottom:1px solid #4c5663}#gname{border:0;background:none;color:var(--mut);font-weight:400;padding:0;min-height:30px}
 header .w{display:flex;align-items:center;gap:8px;padding-block:14px 12px}header b{display:block;font:400 25px/1.25 Lato,sans-serif}
 button,.btn{font:700 16px/1.2 Lato,sans-serif;min-height:44px;padding:9px 16px;border:1.5px solid var(--line);border-radius:22px;background:var(--soft);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button:disabled{opacity:.45;cursor:default}
@@ -64,7 +64,7 @@ input[type=checkbox]{width:22px;min-height:22px;height:22px;margin:0;flex:none;a
 .step button{min-width:44px;padding-inline:8px}.av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;display:block}.shirts .av{margin:0 auto 2px;border:2px solid #fff}.big{width:112px;height:112px;margin-bottom:10px}
 .step{display:flex;align-items:center;gap:4px}.step .v{width:54px;padding:0;font-size:18px}
 </style></head><body>
-<header><div class="w"><div><b id="tit">Próxima pelada</b><small id="gname">Futebol de quarta</small></div></div></header>
+<header><div class="w"><div><b id="tit">Próxima pelada</b><button id="gname" data-a="dlg" data-i="grupos" aria-label="Trocar de grupo">Futebol</button></div></div></header>
 <div id="msg" class="w"></div>
 <main id="main"><div class="w"><p>Carregando a rodada…</p></div></main>
 <nav aria-label="Seções"><div class="w" id="nav"></div></nav>
@@ -74,25 +74,28 @@ input[type=checkbox]{width:22px;min-height:22px;height:22px;margin:0;flex:none;a
 const $=i=>document.getElementById(i),main=$('main'),dl=$('dlg');
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const TEAMS=[['Laranja','#ff6a2b'],['Branco','#ffffff'],['Azul','#2f6df6'],['Preto','#15181a']];
-const DEF={time:'',place:'',per:5,min:10,goals:2,maxL:15,maxG:3,fee:0,gfee:0,pix:'',due:10,name:''};
+const DEF={time:'',place:'',per:5,min:10,goals:2,maxL:15,maxG:3,fee:0,gfee:0,pix:'',due:10,name:'',wd:3};
 const LAN={D:['Defesa difícil','df'],R:['Desarme','rb'],X:['Falha','fa']};
 const POS=['Goleiro','Zagueiro','Lateral','Meia','Atacante'];
 let ls={};try{ls=JSON.parse(localStorage.quarta||'{}')}catch{}
-const S={tab:'jogo',date:null,me:ls.me||'',mon:'',ballot:{},bk:'',pick:null,res:'',fin:'resumo',ray:'',metric:'pts',yr:'',pp:'',move:null,dlg:null};
+const S={tab:'jogo',date:null,me:ls.mes?.[ls.gid||'']||ls.me||'',mon:'',ballot:{},bk:'',pick:null,res:'',fin:'resumo',ray:'',metric:'pts',yr:'',pp:'',move:null,dlg:null};
 const DB={cfg:{},players:{},games:{},att:{},matches:{},events:{},votes:{},pay:{},cash:{}};
 let assets=null,db=null,ready=false,subs=[],subDate='',readOnly=false,beeped='';
-const saveMe=()=>{try{localStorage.quarta=JSON.stringify({me:S.me})}catch{}};
+let gid=ls.gid||'',GR=[];
+const saveMe=()=>{ls.mes={...ls.mes,[gid]:S.me};ls.me=S.me;ls.gid=gid;try{localStorage.quarta=JSON.stringify(ls)}catch{}};
 /* datas */
 const p2=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
 const nice=(s,o={weekday:'long',day:'numeric',month:'long'})=>{const t=pd(s).toLocaleDateString('pt-BR',o);return t[0].toUpperCase()+t.slice(1)};
+const DIAS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const gn=()=>cfg().name||'Futebol de '+DIAS[cfg().wd].replace('-feira','');
 const cfg=()=>({...DEF,...DB.cfg});
 const game=k=>DB.games[k]||{};
 const info=k=>{const g=game(k),c=cfg();return{on:g.on||k,time:g.time||c.time,place:g.place||c.place}};
 const marked=k=>{const g=game(k);return!!(g.open||g.status||g.teams)};
 const over=k=>{const g=game(k);if(g.off&&!g.open)return true;const i=info(k),d=pd(i.on);if(g.status==='done')return ds(new Date())>add(i.on,1);if(i.time){const[h,m]=i.time.split(':');d.setHours(+h+3,+m)}else d.setHours(23,59);return Date.now()>+d};
-const auto=()=>{const t=new Date();let k=ds(t);while(pd(k).getDay()!==3)k=add(k,-1);
+const auto=()=>{const t=new Date();let k=ds(t);while(pd(k).getDay()!==cfg().wd)k=add(k,-1);
   if(['live','votes'].includes(game(k).status))return k;
   let livre='';for(let i=0,x=add(k,-7);i<60;i++,x=add(x,7))if(!over(x)){if(marked(x))return x;livre||=x}return livre||k};
 const cur=()=>S.date||auto();
@@ -100,7 +103,8 @@ const cur=()=>S.date||auto();
 const Q={};
 const err=x=>{if(x?.code==='invalid_argument'&&db)readOnly=true;toast(x?.code==='quota_exceeded'?'O espaço do app encheu.':readOnly?'Só o organizador pode mudar isso.':'Não salvou. Confira a internet e tente de novo.');render()};
 const wr=(path,fn)=>{if(!db||!ready){toast('Os dados ainda não carregaram.');return Promise.resolve(false)}
-  const r=(Q[path]||Promise.resolve()).then(()=>fn(db.doc(path))).then(()=>true,x=>{err(x);return false});Q[path]=r;return r};
+  const ref=db.doc(path);path=gid+'|'+path;
+  const r=(Q[path]||Promise.resolve()).then(()=>fn(ref)).then(()=>true,x=>{err(x);return false});Q[path]=r;return r};
 const save=(col,id,data)=>{const has=!!DB[col][id];DB[col][id]={...DB[col][id],...data};render();return wr(col+'/'+id,r=>has?r.update(data):r.set(data))};
 const del=(col,id)=>{delete DB[col][id];render();return wr(col+'/'+id,r=>r.delete())};
 const saveG=d=>save('games',cur(),{date:cur(),...d});
@@ -148,7 +152,7 @@ const shirt=(c,o)=>`<svg viewBox="0 0 44 40" aria-hidden="true"><path d="M14 3 4
 const pic=(id,c='')=>{const p=DB.players[id]?.photo;if(!/^[\w-]+$/.test(p||''))return'';const u=assets?.src?assets.src(p):'/_blob/'+p;return u?`<img class="av ${c}" src="${u}" alt="">`:''};
 /* no site próprio só o organizador mexe em tudo; no Claude todos que gravam são organizadores */
 const own=()=>db?.owner!==false;
-const ADM=new Set('arr draw mv newm play endm dropm delev tovote close reopen mpay gpay paid delit nobbq arch pick mon scorer own passer lance delc'.split(' ')),ADMD=new Set(['round','paste','check','cfg','fees','move','goal','bbq','lance','cash']);
+const ADM=new Set('arr draw mv newm play endm dropm delev tovote close reopen mpay gpay paid delit nobbq arch pick mon scorer own passer lance delc'.split(' ')),ADMD=new Set(['round','paste','check','cfg','fees','move','goal','bbq','lance','cash','ngrupo']);
 const may=d=>own()||!(ADM.has(d.a)||(d.a==='dlg'&&(ADMD.has(d.i)||(d.i==='player'&&d.v!==S.me)))||(['pres','bb'].includes(d.a)&&d.i!==S.me));
 const limit=()=>{if(!own())main.querySelectorAll('[data-a]').forEach(b=>{if(may(b.dataset))return;if(b.dataset.a==='pick'||b.dataset.i==='move'||b.matches('.pri[aria-pressed],.on')){const x=document.createElement('span');x.innerHTML=b.innerHTML;x.className=b.dataset.i==='move'?'li':'tag';b.replaceWith(x)}else b.remove()})};
 const posn=p=>p.fn||(p.pos==='G'?'Goleiro':'Linha');
@@ -164,26 +168,26 @@ const wa=(t,l='Mandar no WhatsApp')=>`<a class="btn pri" target="_blank" rel="no
 /* textos */
 const when=()=>{const i=info(cur());return nice(i.on)+(i.time?' às '+i.time:'')+(i.place?'\n'+i.place:'')};
 const txtList=()=>{const c=conf(),f=cfg(),n=l=>l.map((x,i)=>`${i+1}. ${nm(x)}`).join('\n')||'(ninguém ainda)';
-  return `*${cfg().name||'Futebol de quarta'}*\n${when()}\n\n*Linha (${c.L.length}/${f.maxL})*\n${n(c.L)}\n\n*Goleiros (${c.G.length}/${f.maxG})*\n${n(c.G)}`+(c.W.length?`\n\n*Espera*\n${n(c.W)}`:'')+'\n\n'+(db?.link?'Confirma no app: '+db.link:'Quem vai? Responde aqui.')};
+  return `*${gn()}*\n${when()}\n\n*Linha (${c.L.length}/${f.maxL})*\n${n(c.L)}\n\n*Goleiros (${c.G.length}/${f.maxG})*\n${n(c.G)}`+(c.W.length?`\n\n*Espera*\n${n(c.W)}`:'')+'\n\n'+(db?.link?'Confirma no app: '+db.link:'Quem vai? Responde aqui.')};
 const txtTeams=()=>'*Times de hoje*\n\n'+teams().map((t,i)=>`*${TEAMS[i][0]}*\n${t.ids.map(nm).join('\n')}`).join('\n\n');
 const best=(s,k,f=()=>true)=>{const l=s.filter(x=>x[k]>0&&f(x)),m=Math.max(...l.map(x=>x[k]));return{l:l.filter(x=>x[k]===m),m}};
 const awards=s=>{const w=(t,k,u,f)=>{const b=best(s,k,f);return b.l.length?[t,b.l.map(x=>nm(x.id)).join(', '),u(b.m),b.l.map(x=>x.id)]:null},rated=s.filter(x=>x.nv),lo=Math.min(...rated.map(x=>x.n));
   return[w('Craque da noite','n',n=>'nota '+f1(n)),w('Artilheiro','g',n=>n+(n>1?' gols':' gol')),w('Garçom','a',n=>n+(n>1?' assistências':' assistência')),w('Paredão','df',n=>n+(n>1?' defesas difíceis':' defesa difícil'))||w('Paredão','n',n=>'nota '+f1(n),x=>DB.players[x.id]?.pos==='G'),w('Xerifão','rb',n=>n+(n>1?' desarmes':' desarme')),rated.length>2?['Bola murcha',rated.filter(x=>x.n===lo).map(x=>nm(x.id)).join(', '),'nota '+f1(lo),rated.filter(x=>x.n===lo).map(x=>x.id)]:null].filter(Boolean)};
 const bbqIn=()=>day('att').filter(a=>a.bb==='in'&&DB.players[a.pid]);
 const heads=()=>bbqIn().reduce((n,a)=>n+1+(a.bg||0),0);
-const txtBbq=()=>{const b=game(cur()).bbq||{},h=heads();return `*Churrasco da quarta*\n${nice(info(cur()).on)}${b.time?' às '+b.time:''}${b.place?'\n'+b.place:''}\n\n*Confirmados (${h})*\n${bbqIn().map((a,i)=>`${i+1}. ${nm(a.pid)}${a.bg?' +'+a.bg:''}`).join('\n')||'(ninguém ainda)'}`+((b.items||[]).length?'\n\n*Quem leva o quê*\n'+b.items.map(x=>`${x.x}: ${x.by?nm(x.by):'falta alguém'}`).join('\n'):'')+(b.total&&h?`\n\nTotal ${brl(b.total)}, ${brl(b.total/h)} por pessoa`:'')+(b.pix?'\nPix: '+b.pix:'')};
-const txtSum=s=>`*Resumo da quarta, ${nice(info(cur()).on,{day:'numeric',month:'long'})}*\n\n`+awards(s).map(a=>`*${a[0]}:* ${a[1]} (${a[2]})`).join('\n');
+const txtBbq=()=>{const b=game(cur()).bbq||{},h=heads();return `*Churrasco, ${gn()}*\n${nice(info(cur()).on)}${b.time?' às '+b.time:''}${b.place?'\n'+b.place:''}\n\n*Confirmados (${h})*\n${bbqIn().map((a,i)=>`${i+1}. ${nm(a.pid)}${a.bg?' +'+a.bg:''}`).join('\n')||'(ninguém ainda)'}`+((b.items||[]).length?'\n\n*Quem leva o quê*\n'+b.items.map(x=>`${x.x}: ${x.by?nm(x.by):'falta alguém'}`).join('\n'):'')+(b.total&&h?`\n\nTotal ${brl(b.total)}, ${brl(b.total/h)} por pessoa`:'')+(b.pix?'\nPix: '+b.pix:'')};
+const txtSum=s=>`*${gn()}, resumo de ${nice(info(cur()).on,{day:'numeric',month:'long'})}*\n\n`+awards(s).map(a=>`*${a[0]}:* ${a[1]} (${a[2]})`).join('\n');
 /* telas */
-const noPl=()=>!own()?`<div class="me"><h3>Ainda não tem lista</h3><p>O organizador não cadastrou os jogadores. Você já pode entrar.</p><button class="pri" data-a="dlg" data-i="me">Colocar meu nome</button></div>`:`<div class="me"><h3>Primeiro, a galera</h3><p>Cadastre quem joga na quarta. Dá para colar a lista do WhatsApp inteira de uma vez.</p><div class="row"><button class="pri" data-a="dlg" data-i="paste">Colar lista</button><button data-a="dlg" data-i="player">Adicionar um</button></div></div>`;
+const noPl=()=>!own()?`<div class="me"><h3>Ainda não tem lista</h3><p>O organizador não cadastrou os jogadores. Você já pode entrar.</p><button class="pri" data-a="dlg" data-i="me">Colocar meu nome</button></div>`:`<div class="me"><h3>Primeiro, a galera</h3><p>Cadastre quem joga neste grupo. Dá para colar a lista do WhatsApp inteira de uma vez.</p><div class="row"><button class="pri" data-a="dlg" data-i="paste">Colar lista</button><button data-a="dlg" data-i="player">Adicionar um</button></div></div>`;
 const meBox=(q,body)=>S.me&&DB.players[S.me]?`<div class="me"><h3>${e(nm(S.me))}, ${q}</h3><div class="row">${body}</div><button class="nm mut" data-a="dlg" data-i="me">Não é você? Trocar</button><button style="margin-left:12px" data-a="dlg" data-i="player" data-v="${S.me}">Minha ficha e foto</button></div>`:`<div class="me"><h3>Quem é você?</h3><p>Escolha seu nome para responder com um toque.</p><button class="pri" data-a="dlg" data-i="me">Escolher meu nome</button></div>`;
 const semPelada=()=>`<div class="w vaz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12l5 .500 4-4"/></svg><p>Nenhuma pelada marcada para ${nice(cur(),{day:'numeric',month:'long'})}</p>${own()?'<button class="pri" data-a="dlg" data-i="round">Marcar pelada</button>':'<p class="mut" style="font-size:16px">Quando o organizador marcar, você confirma aqui.</p>'}<div class="row" style="justify-content:center;margin-top:22px"><button data-a="wk" data-i="-7">‹ Anterior</button><button data-a="wk" data-i="7">Seguinte ›</button></div></div>${act().length?'':`<div class="w">${noPl()}</div>`}`;
 const V={
 jogo(){const k=cur(),g=game(k),i=info(k),c=conf(),f=cfg(),all=[...c.G,...c.L],slots=Math.max(0,Math.min(f.per*2+2,14)-all.length);
-  let h=`<section class="pitch"><div class="w"><div class="top"><button class="gh" data-a="wk" data-i="-7" aria-label="Quarta anterior">‹</button><button class="gh" data-a="dlg" data-i="round">Editar pelada</button><button class="gh" data-a="wk" data-i="7" aria-label="Próxima quarta">›</button></div>
+  let h=`<section class="pitch"><div class="w"><div class="top"><button class="gh" data-a="wk" data-i="-7" aria-label="Rodada anterior">‹</button><button class="gh" data-a="dlg" data-i="round">Editar pelada</button><button class="gh" data-a="wk" data-i="7" aria-label="Próxima rodada">›</button></div>
   <h1>${e(nice(i.on))}</h1><p>${g.off?'Rodada cancelada':e([i.time||'Horário a definir',i.place||'Local a definir'].join(', '))}${g.status==='done'?'. Rodada encerrada':''}</p>
   <div class="shirts">${all.map(x=>`<div>${pic(x)||shirt(DB.players[x].pos==='G'?'#ffffff':'#5fd0bf')}${e(nm(x))}</div>`).join('')}${Array(slots).fill(`<div>${shirt('none',1)}vaga</div>`).join('')}</div>
   </div></section><div class="w">`;
-  if(g.off)return h+`<div class="note">Não tem futebol nesta quarta. Para voltar atrás, toque em Editar pelada.</div></div>`;
+  if(g.off)return h+`<div class="note">Esta pelada foi cancelada. Para voltar atrás, toque em Editar pelada.</div></div>`;
   if(cur()!==auto())h+=`<div class="row"><button data-a="now">Voltar para a rodada atual</button></div>`;
   if(!act().length)return h+noPl()+'</div>';
   const a=A_(S.me),yn=(p,s)=>`<button data-a="pres" data-i="${p}" data-v="in" class="${s==='in'?'pri':''}" aria-pressed="${s==='in'}">Vou</button><button data-a="pres" data-i="${p}" data-v="out" class="${s==='out'?'on':''}" aria-pressed="${s==='out'}">Não</button>`;
@@ -225,7 +229,7 @@ notas(){const g=game(cur()),pr=present(),done=g.status==='done',vs=day('votes');
   if(!own())return h+'</div>';
   return h+`<h2>Fechar a rodada</h2><p>Quando todo mundo avaliar, feche para revelar os destaques e somar no ranking.</p><button data-a="close" ${live()?'disabled':''}>Fechar e revelar</button></div>`},
 churras(){const b=game(cur()).bbq,l=bbqIn(),h=heads();
-  let o=`<section class="pitch"><div class="w"><h1>${b?'Churrasco confirmado':'Churrasco da quarta'}</h1><p>${e(nice(info(cur()).on))}${b?.time?' às '+e(b.time):''}${b?.place?', '+e(b.place):''}</p>`;
+  let o=`<section class="pitch"><div class="w"><h1>${b?'Churrasco confirmado':'Churrasco'}</h1><p>${e(nice(info(cur()).on))}${b?.time?' às '+e(b.time):''}${b?.place?', '+e(b.place):''}</p>`;
   if(!b)return o+`<p>Nenhum churrasco marcado para esta rodada.</p><button class="pri" data-a="dlg" data-i="bbq">Marcar churrasco</button></div></section>`;
   o+=`<div class="hl" style="margin-top:14px"><div><small>Pessoas</small><div class="num" style="font-size:clamp(32px,9vw,46px)">${h}</div></div><div><small>Por pessoa</small><div class="num" style="font-size:clamp(32px,9vw,46px);white-space:nowrap">${b.total&&h?brl(b.total/h):'–'}</div></div></div></div></section><div class="w">`;
   if(!act().length)return o+noPl()+'</div>';
@@ -235,20 +239,20 @@ churras(){const b=game(cur()).bbq,l=bbqIn(),h=heads();
   return o+act().sort((x,y)=>(A_(y.id).bb==='in')-(A_(x.id).bb==='in')).map(p=>{const a=A_(p.id);return`<div class="li"><span><b>${e(p.name)}</b>${a.bg&&a.bb==='in'?' +'+a.bg:''}</span>${yn(p.id,a)}${b.total&&a.bb==='in'?`<button data-a="paid" data-i="${p.id}" class="${a.pd?'on':''}" aria-pressed="${!!a.pd}">${a.pd?'Pagou':'Pagar'}</button>`:''}</div>`}).join('')+'</div>'},
 ranking(){const k=S.metric,[t,d]=RK[k],l=season(per()).filter(x=>x[k]>0).sort((a,b)=>b[k]-a[k]||a.p-b.p),mx=l[0]?.[k]||1;
   return`<section class="pitch"><div class="w"><button class="gh" data-a="res" data-i="">‹ Resenha</button><h1 style="margin-top:12px">${t}</h1><p>${l[0]?e(nm(l[0].id))+' lidera. ':''}${d}</p></div></section><div class="w"><div class="row"><button data-a="dlg" data-i="rk">${t} ▾</button><button data-a="dlg" data-i="per">${perN()} ▾</button></div>${l.map((x,i)=>`<div class="li"><b class="num" style="font-size:24px;width:28px;flex:none">${i+1}</b>${pic(x.id)}<button class="nm" style="display:block" data-a="dlg" data-i="prof" data-v="${x.id}">${e(nm(x.id))}${k==='pts'?`<br><small>${x.w} V, ${x.d} E, ${x.l} D</small>`:''}<div class="bar" style="width:${x[k]/mx*100}%"></div></button><b class="num" style="font-size:28px">${k==='n'||k==='ol'?f1(x[k]):x[k]}</b></div>`).join('')||`<div class="note">${rounds().length?'Nada marcado neste período. Troque o período ou o ranking.':'O ranking começa a contar na primeira rodada jogada.'}</div>`}${l.length?`<div class="row">${wa(`*${t}, ${perN()}*\n`+l.slice(0,20).map((x,i)=>`${i+1}. ${nm(x.id)}: ${k==='n'||k==='ol'?f1(x[k]):x[k]}`).join('\n'))}</div>`:''}</div>`},
-ajustes(){const f=cfg();return`<div class="w"><h2>Regras do jogo</h2><p>${f.per} na linha por time, partidas de ${f.min} min${f.goals?` ou ${f.goals} gols`:''}. Até ${f.maxL} de linha e ${f.maxG} goleiros.</p><p>${e(f.time?'Toda quarta às '+f.time:'Horário a definir')}${f.place?', '+e(f.place):''}</p><button data-a="dlg" data-i="cfg">Editar regras</button>${acc()}</div>`},
+ajustes(){const f=cfg();return`<div class="w"><h2>Regras do jogo</h2><p>${f.per} na linha por time, partidas de ${f.min} min${f.goals?` ou ${f.goals} gols`:''}. Até ${f.maxL} de linha e ${f.maxG} goleiros.</p><p>${e(f.time?'Toda '+DIAS[f.wd]+' às '+f.time:'Horário a definir')}${f.place?', '+e(f.place):''}</p><button data-a="dlg" data-i="cfg">Editar regras</button>${acc()}</div>`},
 resenha(){return RES[S.res]?RES[S.res]():`<div class="w"><div class="menu">${MENU.map(([i,t,d,p])=>`<button data-a="${i==='ranking'?'tab':'res'}" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${t}<small>${d}</small></button>`).join('')}</div></div>`},
 fin(){return`<div class="w"><div class="sub">${[['resumo','Resumo'],['caixa','Caixa'],['jogadores','Jogadores']].map(([i,t])=>`<button data-a="set" data-k="fin" data-i="${i}" ${S.fin===i?'aria-current="true"':''}>${t}</button>`).join('')}</div></div>${S.fin==='resumo'?finV():`<div class="w">${S.fin==='caixa'?cashV():payV()}</div>`}`},
-elenco(){return`<div class="w">${act().length?`<div class="row"><button class="pri" data-a="dlg" data-i="player">Adicionar jogador</button><button data-a="dlg" data-i="paste">Colar lista</button></div>${group('Mensalistas',subs_())}${group('Convidados',act().filter(p=>p.guest))}`:noPl()}</div>`}};
+elenco(){return`<div class="w"><div class="me"><h3>${e(gn())}</h3><p>${e(DIAS[cfg().wd][0].toUpperCase()+DIAS[cfg().wd].slice(1))}${cfg().time?' às '+e(cfg().time):''}. ${subs_().length} mensalistas, ${act().length-subs_().length} convidados</p><div class="row" style="margin-bottom:0"><button data-a="dlg" data-i="grupos">Trocar de grupo</button><button data-a="dlg" data-i="ngrupo">Criar grupo</button></div></div>${act().length?`<div class="row"><button class="pri" data-a="dlg" data-i="player">Adicionar jogador</button><button data-a="dlg" data-i="paste">Colar lista</button></div>${group('Mensalistas',subs_())}${group('Convidados',act().filter(p=>p.guest))}`:noPl()}</div>`}};
 const linha=p=>`<div class="li">${pic(p.id)}<button class="nm" style="display:block" data-a="dlg" data-i="prof" data-v="${p.id}">${e(p.name)}<br><small>${e(posn(p))}${own()?`, nível ${p.lv||3}`:''}${p.guest?', convidado':''}</small></button><button data-a="dlg" data-i="player" data-v="${p.id}">Editar</button></div>`;
-const group=(t,l)=>`<h2>${t} (${l.length})</h2>${l.length?l.map(linha).join('')+`<div class="row">${wa(`*${t} da quarta (${l.length})*\n`+l.map((p,i)=>`${i+1}. ${p.name}`).join('\n'),'Mandar a lista')}</div>`:'<p class="mut">Ninguém ainda. Para mudar, toque em Editar no jogador e marque ou desmarque Convidado.</p>'}`;
-function acc(){if(!db?.link)return'';const t=`*${cfg().name||'Futebol de quarta'}*\nAbre o link, escolhe teu nome e confirma presença:\n${db.link}`;
-  return(own()?`<h2>Convidar a galera</h2><p>Quem abre este link escolhe o nome e confirma, sem criar conta. Mande só no grupo da quarta.</p><div class="row">${wa(t,'Mandar o convite')}</div>`:'')+(db.instalado?'':`<h2>Ter o app no celular</h2><p>No iPhone: abra no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”. No Android: toque em Instalar ou, no menu do Chrome, em “Adicionar à tela inicial”.</p><button data-a="inst">Instalar</button>`)+(own()?'':`<h2>Organizador</h2><button data-a="login">Entrar com Google</button>`)}
+const group=(t,l)=>`<h2>${t} (${l.length})</h2>${l.length?l.map(linha).join('')+`<div class="row">${wa(`*${gn()}: ${t.toLowerCase()} (${l.length})*\n`+l.map((p,i)=>`${i+1}. ${p.name}`).join('\n'),'Mandar a lista')}</div>`:'<p class="mut">Ninguém ainda. Para mudar, toque em Editar no jogador e marque ou desmarque Convidado.</p>'}`;
+function acc(){if(!db?.link)return'';const t=`*${gn()}*\nAbre o link, escolhe teu nome e confirma presença:\n${db.link}`;
+  return(own()?`<h2>Convidar a galera</h2><p>Quem abre este link escolhe o nome e confirma, sem criar conta. Mande só no grupo do futebol.</p><div class="row">${wa(t,'Mandar o convite')}</div>`:'')+(db.instalado?'':`<h2>Ter o app no celular</h2><p>No iPhone: abra no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”. No Android: toque em Instalar ou, no menu do Chrome, em “Adicionar à tela inicial”.</p><button data-a="inst">Instalar</button>`)+(own()?'':`<h2>Organizador</h2><button data-a="login">Entrar com Google</button>`)}
 function payV(){const f=cfg(),l=subs_(),n=l.filter(p=>paid()[p.id]).length,gs=present().filter(i=>DB.players[i].guest);
   return `<div class="top" style="margin-top:14px"><button data-a="mon" data-i="-1" aria-label="Mês anterior">‹</button><b>${monN()}</b><button data-a="mon" data-i="1" aria-label="Próximo mês">›</button></div><p>${n} de ${l.length} em dia${f.fee?`, ${brl(n*f.fee)} de ${brl(l.length*f.fee)}`:'. Defina o valor em Editar valores'}</p><div class="row">${wa(txtPay(),'Cobrar no WhatsApp')}<button data-a="dlg" data-i="fees">Editar valores</button></div>${l.map(p=>`<div class="li"><span>${e(p.name)}</span><button data-a="mpay" data-i="${p.id}" class="${paid()[p.id]?'on':''}" aria-pressed="${!!paid()[p.id]}">${paid()[p.id]?'Pago':'Marcar pago'}</button></div>`).join('')}${gs.length?`<h3 style="margin-top:20px">Convidados da rodada${f.gfee?', '+brl(f.gfee)+' cada':''}</h3>${gs.map(i=>`<div class="li"><span>${e(nm(i))}</span><button data-a="gpay" data-i="${i}" class="${A_(i).gp?'on':''}" aria-pressed="${!!A_(i).gp}">${A_(i).gp?'Pago':'Marcar pago'}</button></div>`).join('')}`:''}`}
-const RK={n:['Craque','Média das notas da galera.'],g:['Artilheiro','Gols marcados.'],pts:['Campeonato','Vitória vale 3 pontos e empate vale 1.'],ol:['Olheiro','Quem dá as notas mais próximas da média da galera. Vai até 10.'],a:['Garçom','Assistências.'],dq:['Destaques','Quantas vezes foi destaque da noite.'],p:['Fominha','Quartas em que esteve presente.'],df:['Paredão','Defesas difíceis.'],bm:['Bola murcha','Quantas vezes teve a pior nota da noite.'],rb:['Xerifão','Desarmes.'],ga:['Gols + assistências','Participações diretas em gol.'],fa:['Falhas','Falhas anotadas ao vivo.'],f:['Furos','Confirmou e não apareceu.']};
+const RK={n:['Craque','Média das notas da galera.'],g:['Artilheiro','Gols marcados.'],pts:['Campeonato','Vitória vale 3 pontos e empate vale 1.'],ol:['Olheiro','Quem dá as notas mais próximas da média da galera. Vai até 10.'],a:['Garçom','Assistências.'],dq:['Destaques','Quantas vezes foi destaque da noite.'],p:['Fominha','Peladas em que esteve presente.'],df:['Paredão','Defesas difíceis.'],bm:['Bola murcha','Quantas vezes teve a pior nota da noite.'],rb:['Xerifão','Desarmes.'],ga:['Gols + assistências','Participações diretas em gol.'],fa:['Falhas','Falhas anotadas ao vivo.'],f:['Furos','Confirmou e não apareceu.']};
 const MES='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ');
 const perN=()=>yr()==='tudo'?'Desde o começo':S.pp?(S.pp[0]==='T'?S.pp[1]+'º trimestre':MES[+S.pp-1])+' de '+yr():yr();
-const MENU=[['sel','Seleção da rodada','Os melhores da última quarta em campo.','M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 4 5M17 6h3c0 3-1 5-4 5'],['ult','Últimas peladas','Placares, presenças e destaques de cada noite.','M4 5h16v16H4zM4 10h16M8 3v4M16 3v4'],['ranking','Rankings','Gols, passes, notas e mais, por período.','M5 21V11M12 21V4M19 21v-7'],['raio','Raio-X','Parceiros, carrascos e duplas de cada um.','M3 17l5-7 4 4 8-10M15 4h5v5'],['ava','Avaliadores','Quem sempre dá nota e quem deixa passar.','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5'],['ani','Aniversariantes','Quem faz aniversário e quando.','M4 21V12h16v9zM4 16c3 2 5-2 8 0s5-2 8 0M12 12V8M12 5v-2']];
+const MENU=[['sel','Seleção da rodada','Os melhores da última pelada em campo.','M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 4 5M17 6h3c0 3-1 5-4 5'],['ult','Últimas peladas','Placares, presenças e destaques de cada noite.','M4 5h16v16H4zM4 10h16M8 3v4M16 3v4'],['ranking','Rankings','Gols, passes, notas e mais, por período.','M5 21V11M12 21V4M19 21v-7'],['raio','Raio-X','Parceiros, carrascos e duplas de cada um.','M3 17l5-7 4 4 8-10M15 4h5v5'],['ava','Avaliadores','Quem sempre dá nota e quem deixa passar.','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5'],['ani','Aniversariantes','Quem faz aniversário e quando.','M4 21V12h16v9zM4 16c3 2 5-2 8 0s5-2 8 0M12 12V8M12 5v-2']];
 const topo=(t,p)=>`<section class="pitch"><div class="w"><button class="gh" data-a="res" data-i="">‹ Resenha</button><h1 style="margin-top:12px">${t}</h1><p>${p}</p>`;
 const vazio='</div></section><div class="w"><div class="note">Aparece depois da primeira rodada fechada em Notas.</div></div>';
 const RES={
@@ -276,9 +280,12 @@ function next(){const n=teams().length,l=ms().filter(m=>m.end);if(!l.length||n<=
 /* diálogos */
 const pls=(l,a,x='')=>l.map(p=>`<button style="width:100%;margin-top:6px;justify-content:flex-start" data-a="${a}" data-v="${p}" ${x}>${e(nm(p))}</button>`).join('');
 const inp=(n,l,v='',t='text',x='')=>`<label for="f-${n}">${l}<input id="f-${n}" name="${n}" type="${t}" value="${e(v)}" ${x}></label>`;
+const selWd=v=>`<label for="f-wd">Dia da pelada<select id="f-wd" name="wd">${DIAS.map((x,i)=>`<option value="${i}" ${i===v?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select></label>`;
 const ft=(t='Salvar')=>`<div class="row"><button class="pri">${t}</button><button type="button" data-a="shut">Cancelar</button></div>`;
 const X='<div class="row"><button data-a="shut">Fechar</button></div>';
 const D={
+grupos:()=>`<h3>Seus grupos</h3>${GR.filter(x=>x.id!==gid).concat({id:gid,name:gn(),wd:cfg().wd}).sort((a,b)=>a.wd-b.wd||a.name.localeCompare(b.name,'pt')).map(x=>`<button style="width:100%;margin-top:6px;justify-content:space-between" data-a="ir" data-i="${e(x.id)}" class="${x.id===gid?'on':''}"><span>${e(x.name)}</span><small>${DIAS[x.wd]||''}</small></button>`).join('')}<div class="row">${own()?'<button class="pri" data-a="dlg" data-i="ngrupo">Criar grupo</button>':''}<button data-a="shut">Fechar</button></div>`,
+ngrupo:()=>`<form><h3>Criar grupo</h3>${inp('name','Nome do grupo','','text','required maxlength="40" placeholder="Limitados FC"')}<div class="two">${selWd(1)}${inp('time','Horário','','time')}</div>${inp('place','Local','','text','maxlength="80"')}<label for="f-txt">Jogadores, um por linha<textarea id="f-txt" name="txt" rows="6" placeholder="Cole a lista do WhatsApp"></textarea></label>${act().length?`<label class="ck" for="f-copy"><input type="checkbox" id="f-copy" name="copy">Trazer também os ${act().length} de ${e(gn())}</label>`:''}<p class="mut">Todos entram como mensalistas. Cada grupo tem elenco, mensalidade, caixa e ranking separados.</p>${ft('Criar grupo')}</form>`,
 rk:()=>`<h3>Ranking</h3>${Object.entries(RK).map(([i,x])=>`<button style="width:100%;margin-top:6px;justify-content:flex-start" data-a="setrk" data-i="${i}" class="${S.metric===i?'on':''}">${x[0]}</button>`).join('')}${X}`,
 per:()=>{const ys=[...new Set([ds(new Date()).slice(0,4),...rounds().map(x=>x.k.slice(0,4))])].sort().reverse(),b=(p,t,y=yr())=>{const on=y===yr()&&p===S.pp,q=y==='tudo'?'tudo':y+(p?'-'+p:'');return`<button data-a="setper" data-i="${p}" data-v="${y}" class="${on?'on':''}" ${p&&!rounds().some(x=>inP(x.k,q))?'disabled':''}>${t}</button>`};
   return`<h3>Período</h3><div class="row">${ys.map(y=>b('',y,y)).join('')}${b('','Desde o começo','tudo')}</div>${yr()==='tudo'?'':`<div class="per">${[1,2,3,4].map(i=>b('T'+i,i+'ºT')).join('')}${MES.map((m,i)=>b(p2(i+1),m)).join('')}</div>`}${X}`},
@@ -286,9 +293,9 @@ ray:()=>`<h3>Raio-X de quem?</h3>${pls(act().map(p=>p.id),'rayp')}${X}`,
 me:()=>`<h3>Quem é você?</h3>${act().length?pls(act().map(p=>p.id),'setme'):'<p>Nenhum jogador na lista ainda.</p>'}${own()?'':'<button style="width:100%;margin-top:14px" data-a="novo">Não estou na lista</button>'}${X}`,
 player:id=>{const p=DB.players[id]||{};return`<form><h3>${id?'Editar jogador':'Novo jogador'}</h3>${inp('name','Nome',p.name,'text','required maxlength="40"'+(id&&!own()?' readonly':''))}<div class="two"><label for="f-pos">Posição<select id="f-pos" name="pos">${(p.fn||p.pos==='G'?[]:['Linha']).concat(POS).map(x=>`<option ${x===posn(p)?'selected':''}>${x}</option>`).join('')}</select></label>${own()?`<label for="f-lv">Nível no sorteio<select id="f-lv" name="lv">${[1,2,3,4,5].map(n=>`<option ${n===(p.lv||3)?'selected':''}>${n}</option>`).join('')}</select></label>`:''}<label for="f-foot">Perna que bate<select id="f-foot" name="foot">${['','Direita','Esquerda','As duas'].map(x=>`<option value="${x}" ${x===(p.foot||'')?'selected':''}>${x||'Não informada'}</option>`).join('')}</select></label>${inp('num','Camisa',p.num,'number','min="0" max="99"')}${inp('born','Nascimento',p.born,'date')}${inp('since','Joga aqui desde (ano)',p.since,'number','min="1970" max="2100"')}</div>${inp('club','Time do coração',p.club,'text','maxlength="40"')}${assets?`<label for="f-photo">Foto${p.photo?' (escolha outra para trocar)':''}<input id="f-photo" name="photo" type="file" accept="image/*"></label>`:''}${own()?`<label class="ck" for="f-guest"><input type="checkbox" id="f-guest" name="guest" ${p.guest?'checked':''}>Convidado</label>`:''}${ft()}${id&&own()?`<button type="button" data-a="arch" data-v="${e(id)}">Tirar do elenco</button><p class="mut">O histórico continua no ranking.</p>`:''}</form>`},
 paste:()=>`<form><h3>Colar lista</h3><p>Um nome por linha. Números e emojis são ignorados.</p><label for="f-txt">Lista<textarea id="f-txt" name="txt" rows="9" required></textarea></label>${ft('Conferir nomes')}</form>`,
-check:l=>`<form><h3>Está certo?</h3><p>Desmarque o que não for nome de jogador.</p>${l.map((x,i)=>`<label class="ck" for="f-n${i}"><input type="checkbox" id="f-n${i}" name="n" value="${i}" checked>${e(x.name)} <small>${x.id?'já no elenco':'novo'}</small></label>`).join('')}${marked(cur())?`<label class="ck" for="f-in" style="border-top:1px solid var(--line)"><input type="checkbox" id="f-in" name="in">Confirmar presença deles nesta quarta</label>`:''}${ft('Adicionar')}</form>`,
+check:l=>`<form><h3>Está certo?</h3><p>Desmarque o que não for nome de jogador.</p>${l.map((x,i)=>`<label class="ck" for="f-n${i}"><input type="checkbox" id="f-n${i}" name="n" value="${i}" checked>${e(x.name)} <small>${x.id?'já no elenco':'novo'}</small></label>`).join('')}${marked(cur())?`<label class="ck" for="f-in" style="border-top:1px solid var(--line)"><input type="checkbox" id="f-in" name="in">Confirmar presença deles nesta pelada</label>`:''}${ft('Adicionar')}</form>`,
 round:()=>{const g=game(cur()),i=info(cur());const nova=!marked(cur());return`<form><h3>${nova?'Marcar pelada':'Editar pelada'}</h3>${nova?'<p>Depois de marcar, a galera já pode confirmar.</p>':''}${inp('on','Data',i.on,'date','required')}${inp('time','Horário',i.time,'time')}${inp('place','Local',i.place,'text','maxlength="80"')}${nova?'':`<label class="ck" for="f-off"><input type="checkbox" id="f-off" name="off" ${g.off?'checked':''}>Cancelar esta pelada</label>`}${ft(nova?'Marcar pelada':'Salvar')}</form>`},
-cfg:()=>{const f=cfg(),n=(k,l,a,b)=>inp(k,l,f[k],'number',`min="${a}" max="${b}" required`);return`<form><h3>Regras do jogo</h3>${inp('name','Nome do grupo',f.name,'text','maxlength="40" placeholder="Futebol de quarta"')}<div class="two">${inp('time','Horário',f.time,'time')}${n('per','Linha por time',2,10)}${n('min','Minutos',1,90)}${n('goals','Limite de gols (0 = sem)',0,20)}${n('maxL','Vagas de linha',4,60)}${n('maxG','Vagas de goleiro',0,10)}</div>${inp('place','Local',f.place,'text','maxlength="80"')}${ft()}</form>`},
+cfg:()=>{const f=cfg(),n=(k,l,a,b)=>inp(k,l,f[k],'number',`min="${a}" max="${b}" required`);return`<form><h3>Regras do jogo</h3>${inp('name','Nome do grupo',f.name,'text','maxlength="40" placeholder="Limitados FC"')}<div class="two">${selWd(f.wd)}${inp('time','Horário',f.time,'time')}${n('per','Linha por time',2,10)}${n('min','Minutos',1,90)}${n('goals','Limite de gols (0 = sem)',0,20)}${n('maxL','Vagas de linha',4,60)}${n('maxG','Vagas de goleiro',0,10)}</div>${inp('place','Local',f.place,'text','maxlength="80"')}${ft()}</form>`},
 move:p=>`<h3>${e(nm(p))}</h3><p>Mudar para:</p>${teams().map((t,i)=>t.ids.includes(p)?'':`<button style="width:100%;margin-top:6px" data-a="mv" data-i="${i}" data-v="${e(p)}">${dot(i)} ${TEAMS[i][0]}</button>`).join('')}<button style="width:100%;margin-top:6px" data-a="mv" data-i="-1" data-v="${e(p)}">Tirar dos times</button>${X}`,
 goal:t=>{const m=live();if(!m)return X;t=+t;const o=t===m.a?m.b:m.a;return`<h3>Gol do ${TEAMS[t][0]}. De quem?</h3>${pls(lineup(t),'scorer',`data-i="${t}"`)}<button style="width:100%;margin-top:6px" data-a="scorer" data-i="${t}" data-v="">Não sei quem fez</button><p class="mut" style="margin-top:16px">Gol contra (${TEAMS[o][0]})</p>${pls(lineup(o),'own',`data-i="${t}"`)}${X}`},
 lance:k=>{const m=live();return m?`<h3>${LAN[k][0]}. De quem?</h3>${[m.a,m.b].map(t=>`<p class="mut" style="margin-top:14px">${TEAMS[t][0]}</p>${pls(lineup(t),'lance',`data-i="${t}" data-k="${k}"`)}`).join('')}${X}`:X},
@@ -297,27 +304,31 @@ assist:a=>`<h3>Gol de ${e(nm(a.pid))}. Quem deu o passe?</h3><button class="pri"
 bbq:()=>{const b=game(cur()).bbq||{};return`<form><h3>${b.on?'Editar':'Marcar'} churrasco</h3>${inp('time','Horário',b.time,'time')}${inp('place','Local',b.place??info(cur()).place,'text','maxlength="80"')}${inp('total','Custo total em reais',b.total||'','number','min="0" step="0.01"')}${inp('pix','Chave Pix para o rateio',b.pix,'text','maxlength="80"')}${ft()}${b.on?'<button type="button" data-a="nobbq">Desmarcar churrasco</button>':''}</form>`},
 fees:()=>{const f=cfg();return`<form><h3>Valores</h3>${inp('fee','Mensalidade em reais',f.fee||'','number','min="0" step="0.01"')}${inp('gfee','Diária do convidado em reais',f.gfee||'','number','min="0" step="0.01"')}${inp('due','Dia do vencimento',f.due,'number','min="1" max="28" required')}${inp('pix','Chave Pix',f.pix,'text','maxlength="80"')}${ft()}</form>`},
 item:()=>`<form><h3>O que precisa levar?</h3>${inp('x','Item','','text','required maxlength="60"')}${ft('Adicionar')}</form>`,
-prof:id=>{const s=season('tudo').find(x=>x.id===id)||{p:0,g:0,a:0,w:0,d:0,l:0,n:0,f:0},r=rounds().map(x=>({k:x.k,...x.s.find(y=>y.id===id)})).filter(x=>x.p).slice(0,8),j=s.w+s.d+s.l;const q=DB.players[id]||{},bio=[posn(q),q.num&&'camisa '+q.num,q.foot&&'perna: '+q.foot.toLowerCase(),q.born&&age(q.born)+' anos',q.club,q.since&&'na quarta desde '+q.since].filter(Boolean).join(', ');return`${pic(id,'big')}<h3 style="font-size:32px">${e(nm(id))}</h3><p>${e(bio)}</p><div class="hl" style="grid-template-columns:repeat(3,1fr);margin-top:14px">${[['Jogos',s.p],['Gols',s.g],['Assist.',s.a],['Nota',s.nc?f1(s.n):'–'],['Aproveit.',j?Math.round((s.w*3+s.d)/(j*3)*100)+'%':'–'],['Furos',s.f]].map(x=>`<div><small>${x[0]}</small><div class="num">${x[1]}</div></div>`).join('')}</div>${r.length?'<h3 style="margin-top:20px">Últimas rodadas</h3>':''}${r.map(x=>`<div class="li"><span>${nice(x.k,{day:'numeric',month:'short'})}</span><small>${x.g} G, ${x.a} A${x.nv?', nota '+f1(x.n):''}</small></div>`).join('')}${X}`}};
+prof:id=>{const s=season('tudo').find(x=>x.id===id)||{p:0,g:0,a:0,w:0,d:0,l:0,n:0,f:0},r=rounds().map(x=>({k:x.k,...x.s.find(y=>y.id===id)})).filter(x=>x.p).slice(0,8),j=s.w+s.d+s.l;const q=DB.players[id]||{},bio=[posn(q),q.num&&'camisa '+q.num,q.foot&&'perna: '+q.foot.toLowerCase(),q.born&&age(q.born)+' anos',q.club,q.since&&'no grupo desde '+q.since].filter(Boolean).join(', ');return`${pic(id,'big')}<h3 style="font-size:32px">${e(nm(id))}</h3><p>${e(bio)}</p><div class="hl" style="grid-template-columns:repeat(3,1fr);margin-top:14px">${[['Jogos',s.p],['Gols',s.g],['Assist.',s.a],['Nota',s.nc?f1(s.n):'–'],['Aproveit.',j?Math.round((s.w*3+s.d)/(j*3)*100)+'%':'–'],['Furos',s.f]].map(x=>`<div><small>${x[0]}</small><div class="num">${x[1]}</div></div>`).join('')}</div>${r.length?'<h3 style="margin-top:20px">Últimas rodadas</h3>':''}${r.map(x=>`<div class="li"><span>${nice(x.k,{day:'numeric',month:'short'})}</span><small>${x.g} G, ${x.a} A${x.nv?', nota '+f1(x.n):''}</small></div>`).join('')}${X}`}};
 const caixa=(id,on,v,w)=>{if(on&&v)save('cash',id,{date:ds(new Date()),ts:Date.now(),w,v});else if(!on&&DB.cash[id])del('cash',id)};
 const setCfg=o=>{const has=Object.keys(DB.cfg).length;DB.cfg={...DB.cfg,...o};wr('meta/config',r=>has?r.update(o):r.set(o));render()};
 async function photo(k,file){toast('Enviando a foto…');try{const im=await createImageBitmap(file).catch(()=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)})),z=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=400;c.getContext('2d').drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,400,400);
   const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.85)),up=await assets.upload(bl),old=DB.players[k].photo;if(await save('players',k,{photo:up.id})){toast('Foto salva');if(old)assets.delete(old).catch(()=>{})}}catch(x){toast(typeof x?.code==='string'?x.message:'Não consegui usar essa foto. Tente outra.')}}
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const nomes=txt=>{const seen={};return txt.split(/\n/).map(x=>x.replace(/^[\s\d.,)\-–•*ºª]+/,'').replace(/[^\p{L}\p{M}\d\s.'’-]/gu,'').replace(/\s+/g,' ').trim().slice(0,40)).filter(x=>/\p{L}/u.test(x)&&!seen[norm(x)]&&(seen[norm(x)]=1)).slice(0,80);};
 const F={
+ngrupo(d){const ja=d.get('copy')?act():[],seen=new Set(ja.map(p=>norm(p.name))),pl=ja.map(({id,...p})=>[id,{...p,guest:false}]);for(const n of nomes(d.get('txt')))if(!seen.has(norm(n)))pl.push([uid(),{name:n,pos:'L',lv:3,guest:false,old:false}]);
+  const o={name:d.get('name').trim(),wd:+d.get('wd'),time:d.get('time'),place:d.get('place').trim()};toast('Criando o grupo…');db.cria(o,pl).then(id=>{ls.gid=id;toast(o.name+' criado, '+pl.length+' jogadores');S.tab='elenco';vai(id)}).catch(err)},
 player(d,id){const g=k=>d.get(k),k=id||uid(),fn=g('pos'),ph=g('photo');
   const o={pos:fn==='Goleiro'?'G':'L',fn:fn==='Linha'?'':fn,foot:g('foot'),num:g('num'),born:g('born'),since:g('since'),club:g('club').trim()};
   if(own())Object.assign(o,{name:g('name').trim(),lv:+g('lv'),guest:!!g('guest'),old:false});
   else if(!id){Object.assign(o,{name:g('name').trim(),lv:3,guest:true,old:false});S.me=k;saveMe()}
   const feito=save('players',k,o);
+  if(!id&&own())setTimeout(()=>{open_('player','');$('f-name').focus();toast(o.name+' entrou. Adicione o próximo ou feche.')});
   if(ph?.size)feito.then(ok=>ok&&photo(k,ph))},
 cash(d){save('cash',uid(),{date:ds(new Date()),ts:Date.now(),w:d.get('w').trim(),v:+d.get('v')*+d.get('tp')})},
 fees(d){const o={fee:+d.get('fee')||0,gfee:+d.get('gfee')||0,due:+d.get('due')||10,pix:d.get('pix').trim()};setCfg(o)},
-paste(d){const seen={},l=d.get('txt').split(/\n/).map(x=>x.replace(/^[\s\d.,)\-–•*ºª]+/,'').replace(/[^\p{L}\p{M}\d\s.'’-]/gu,'').replace(/\s+/g,' ').trim().slice(0,40)).filter(x=>/\p{L}/u.test(x)&&!seen[norm(x)]&&(seen[norm(x)]=1)).slice(0,80).map(name=>({name,id:P().find(p=>norm(p.name)===norm(name))?.id||''}));
+paste(d){const l=nomes(d.get('txt')).map(name=>({name,id:P().find(p=>norm(p.name)===norm(name))?.id||''}));
   if(!l.length){toast('Não achei nomes nesse texto.');return true}open_('check',l);return true},
 check(d,l){let t=Date.now();const go=d.get('in'),n=d.getAll('n');n.forEach(i=>{const x=l[i],id=x.id||uid();if(!x.id)save('players',id,{name:x.name,pos:'L',lv:3,guest:false,old:false});else if(DB.players[id].old)save('players',id,{old:false});if(go&&A_(id).s!=='in')saveA(id,{s:'in',t:t++})});toast(n.length+' na lista')},
-round(d){const on=d.get('on');if(!marked(cur())){let k=on;for(let i=-3;i<4;i++)if(pd(add(on,i)).getDay()===3)k=add(on,i);if(k!==cur()){S.date=k;sub()}toast('Pelada marcada')}
+round(d){const on=d.get('on');if(!marked(cur())){let k=on;for(let i=-3;i<4;i++)if(pd(add(on,i)).getDay()===cfg().wd)k=add(on,i);if(k!==cur()){S.date=k;sub()}toast('Pelada marcada')}
   saveG({open:true,on,time:d.get('time'),place:d.get('place').trim(),off:!!d.get('off')})},
-cfg(d){const o={name:d.get('name').trim(),time:d.get('time'),place:d.get('place').trim()};for(const k of['per','min','goals','maxL','maxG'])o[k]=+d.get(k);setCfg(o)},
+cfg(d){const o={name:d.get('name').trim(),wd:+d.get('wd'),time:d.get('time'),place:d.get('place').trim()};for(const k of['per','min','goals','maxL','maxG'])o[k]=+d.get(k);if(o.wd!==cfg().wd)S.date=null;setCfg(o);db.nomeia?.(o);sub()},
 bbq(d){saveG({bbq:{...(game(cur()).bbq||{items:[]}),on:true,time:d.get('time'),place:d.get('place').trim(),total:+d.get('total')||0,pix:d.get('pix').trim()}})},
 item(d){const b=game(cur()).bbq;saveG({bbq:{...b,items:[...(b.items||[]),{id:uid(),x:d.get('x').trim(),by:''}]}})}};
 const open_=(n,a)=>{S.dlg=[n,a];dl.innerHTML=D[n](a);if(!dl.open)dl.showModal();dl.scrollTop=0};
@@ -332,6 +343,7 @@ const A={
 inst(){db.instalar().then(ok=>ok||toast('Use o menu do navegador, como explicado acima.'))},
 login(){db.login().catch(toast)},
 tab(d){if(d.i==='resenha'&&S.tab==='resenha'&&d.n)S.res='';S.tab=d.i;try{history.replaceState(null,'','#'+d.i)}catch{}render();scrollTo(0,0)},
+ir(d){shut();if(d.i!==gid)vai(d.i)},
 dlg(d){open_(d.i,d.v||'')},shut,
 wk(d){S.date=add(cur(),+d.i);S.pick=null;sub();render()},
 novo(){open_('player','')},
@@ -389,7 +401,7 @@ const NAV=[['elenco','Elenco','M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-5 3-7 7
 const grp=t=>PEL.some(x=>x[0]===t)?'jogo':t==='ranking'?'resenha':t;
 function render(){
   const f=document.activeElement,key=f?.dataset?.a&&main.contains(f)?[f.dataset.a,f.dataset.i,f.dataset.v]:null;
-  if(S.tab==='fin'&&ready&&!own())S.tab='jogo';const nv=NAV.filter(x=>x[0]!=='fin'||own());$('nav').style.gridTemplateColumns=`repeat(${nv.length},1fr)`;$('tit').textContent={elenco:'Elenco',fin:'Financeiro',resenha:'Resenha',ajustes:'Ajustes',ranking:'Rankings',jogo:cur()<ds(new Date())&&over(cur())?'Pelada':'Próxima pelada',vivo:'Ao vivo',notas:'Notas',churras:'Churrasco'}[S.tab];$('gname').textContent=cfg().name||'Futebol de quarta';
+  if(S.tab==='fin'&&ready&&!own())S.tab='jogo';const nv=NAV.filter(x=>x[0]!=='fin'||own());$('nav').style.gridTemplateColumns=`repeat(${nv.length},1fr)`;$('tit').textContent={elenco:'Elenco',fin:'Financeiro',resenha:'Resenha',ajustes:'Ajustes',ranking:'Rankings',jogo:cur()<ds(new Date())&&over(cur())?'Pelada':'Próxima pelada',vivo:'Ao vivo',notas:'Notas',churras:'Churrasco'}[S.tab];$('gname').textContent=gn()+' ▾';
   $('nav').innerHTML=nv.map(([i,t,p])=>`<button data-a="tab" data-n="1" data-i="${i}" ${grp(S.tab)===i?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${t}</button>`).join('');
   if(!ready)return;
   main.innerHTML=(grp(S.tab)==='jogo'?`<div class="w sub">${PEL.map(([i,t])=>`<button data-a="tab" data-i="${i}" ${S.tab===i?'aria-current="page"':''}>${t}</button>`).join('')}</div>`:'')+(grp(S.tab)==='jogo'&&!marked(cur())?semPelada():V[S.tab]());limit();tick();
@@ -405,15 +417,29 @@ async function start(h){
   if(h?.S)Object.assign(S,h.S,{dlg:null});
   const t=location.hash.slice(1);if(V[t])S.tab=t;
   render();let to=setTimeout(bad,10000);
-  if(window.claude?.use)db=await window.claude.use('db');
-  else{clearTimeout(to);try{db=await(await import('./site/firebase.js')).open(main,{onPhoto:render,onError:err})}catch(x){console.error(x);db=null}to=setTimeout(bad,10000)}
+  if(window.claude?.use){const raw=await window.claude.use('db');db=raw&&noClaude(raw)}
+  else{clearTimeout(to);try{db=await(await import('./site/firebase.js')).open(main,{onPhoto:render,onError:err,onGroups:(l,atual)=>{GR=l;gid=atual;if(S.dlg?.[0]==='grupos')open_('grupos')}})}catch(x){console.error(x);db=null}to=setTimeout(bad,10000)}
+  if(db?.link){S.me=ls.mes?.[gid]||ls.me||''}
   if(!db){clearTimeout(to);main.innerHTML='';return bad()}
   if(db.assets)assets=db.assets;else window.claude.use('assets').then(a=>assets=a).catch(()=>{});
+  conecta(h,to)}
+let fixos=[];
+function vai(id){if(db.vai)return db.vai(id);gid=id;S.me=ls.mes?.[id]||(ls.me||'');saveMe();S.date=S.pick=null;S.ray='';S.bk='';conecta(null,setTimeout(bad,10000))}
+function conecta(h,to){
+  [...subs,...fixos].forEach(u=>u());subs=[];fixos=[];subDate='';ready=false;for(const c in DB)DB[c]={};
+  main.innerHTML='<div class="w"><p>Carregando o grupo…</p></div>';
   let need=5;const seen={},ok=k=>{if(seen[k])return;seen[k]=1;if(!--need){clearTimeout(to);say('');ready=true;sub();render();if(h?.S?.dlg){open_(...h.S.dlg);for(const[i,v]of h.v||[]){const x=$(i);if(x)x.type==='checkbox'?x.checked=v:x.value=v}}}};
-  listen(db.collection('players'),'players','',()=>ok('p'));
-  for(const c of['pay','cash'])if(own())listen(db.collection(c),c,'',()=>ok(c));else ok(c);
-  listen(db.collection('games'),'games','',()=>{ok('g');sub()});
-  db.doc('meta/config').onSnapshot(s=>{DB.cfg={...(s.data()||{})};if(!s.metadata.fromCache)ok('c');render()},bad)}
+  fixos.push(listen(db.collection('players'),'players','',()=>ok('p')));
+  for(const c of['pay','cash'])if(own())fixos.push(listen(db.collection(c),c,'',()=>ok(c)));else ok(c);
+  fixos.push(listen(db.collection('games'),'games','',()=>{ok('g');sub()}));
+  fixos.push(db.doc('meta/config').onSnapshot(s=>{DB.cfg={...(s.data()||{})};if(!s.metadata.fromCache)ok('c');sub();render()},bad))}
+/* no Claude: o primeiro grupo fica na raiz do banco e os outros em g/<id>/ */
+function noClaude(raw){const pre=(p,i=gid)=>(i?'g/'+i+'/':'')+p;let raiz={name:'Futebol de quarta',wd:3},outros=[];const junta=()=>{GR=[{id:'',...raiz},...outros];if(gid&&outros.length&&!outros.some(x=>x.id===gid))vai('');if(S.dlg?.[0]==='grupos')open_('grupos')};
+  raw.collection('grp').onSnapshot(s=>{outros=s.docs.map(x=>({id:x.id,...x.data()}));junta()},()=>{});
+  raw.doc('meta/config').onSnapshot(s=>{const c=s.data()||{};raiz={name:c.name||'Futebol de '+DIAS[c.wd??3].replace('-feira',''),wd:c.wd??3};junta()},()=>{});
+  return{collection:c=>raw.collection(pre(c)),doc:p=>raw.doc(pre(p)),
+    nomeia:o=>{if(gid)raw.doc('grp/'+gid).update({name:o.name||'Futebol',wd:o.wd}).catch(err)},
+    async cria(o,pl){const id=uid();await raw.doc(pre('meta/config',id)).set(o);for(const[k,p]of pl)await raw.doc(pre('players/'+k,id)).set(p);await raw.doc('grp/'+id).set({name:o.name,wd:o.wd});return id}}}
 addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(V[t]&&t!==S.tab){S.tab=t;render()}});
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S:{...S},v:S.dlg?[...dl.querySelectorAll('input:not([type=file]),select,textarea')].map(x=>[x.id,x.type==='checkbox'?x.checked:x.value]):[]}));

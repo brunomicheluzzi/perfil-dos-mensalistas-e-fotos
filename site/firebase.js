@@ -11,7 +11,7 @@ function instalavel(){
 let convite=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e});
 
-export async function open(main,{onPhoto,onError}){
+export async function open(main,{onPhoto,onError,onGroups}){
   instalavel();
   const tela=(h,p,bt)=>{main.innerHTML=`<section class="pitch"><div class="w"><h1>${h}</h1><p>${p}</p>${bt?`<button class="pri" id="entrar">${bt}</button>`:''}<p id="aviso" role="status"></p></div></section>`;return document.getElementById('entrar')};
   const para=()=>new Promise(()=>{});
@@ -22,13 +22,14 @@ export async function open(main,{onPhoto,onError}){
   globalThis.QUARTA_TESTE?.ligar?.(A,U,F,auth,fs);
   await auth.authStateReady();
   const google=globalThis.QUARTA_TESTE?.google?()=>globalThis.QUARTA_TESTE.google(U,auth):()=>U.signInWithPopup(auth,new U.GoogleAuthProvider());
+  const codigo=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(n=>'abcdefghijkmnpqrstuvwxyz23456789'[n%32]).join('');
   const ir=g=>{guard(()=>localStorage.quartaGrupo=g);const u=new URL(loc);u.search='?g='+g;u.hash='';location.replace(u)};
   const login=async()=>{const{user}=await google();
     const l=await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',user.uid)));
-    if(!l.empty)return ir(l.docs[0].id);
+    if(!l.empty)return ir((l.docs.find(x=>x.id===guard(()=>localStorage.quartaGrupo))||l.docs[0]).id);
     const d=await F.getDoc(F.doc(fs,'sistema/dono'));
     if(d.exists())throw{code:'outro-dono'};
-    const g=[...crypto.getRandomValues(new Uint8Array(20))].map(n=>'abcdefghijkmnpqrstuvwxyz23456789'[n%32]).join(''),b=F.writeBatch(fs);
+    const g=codigo(),b=F.writeBatch(fs);
     b.set(F.doc(fs,'sistema/dono'),{uid:user.uid});b.set(F.doc(fs,'grupos',g),{dono:user.uid});await b.commit();ir(g)};
   const falha=x=>x?.code==='outro-dono'?'Essa conta não é a do organizador.':/popup|cancel/.test(x?.code||'')?'O login foi fechado antes de terminar.':'Não consegui entrar. Confira a internet e tente de novo.';
   const code=loc.searchParams.get('g')||guard(()=>localStorage.quartaGrupo,'')||'';
@@ -45,7 +46,15 @@ export async function open(main,{onPhoto,onError}){
   const col=q=>({where:(a,o,v)=>col(F.query(q,F.where(a,o,v))),onSnapshot:(n,e)=>ouve(q,n,e)});
   const doc=p=>{const r=F.doc(fs,base+p);return{onSnapshot:(n,e)=>ouve(r,n,e),set:d=>grava(F.setDoc(r,d)),update:d=>grava(F.updateDoc(r,d)),delete:()=>grava(F.deleteDoc(r))}};
   const fotos={};
-  return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:grupo.data().dono===uid,
+  // Organizador vê todos os seus grupos; amigo vê os grupos cujos convites já abriu neste celular.
+  const dono=grupo.data().dono===uid,vistos=new Set(guard(()=>JSON.parse(localStorage.quartaGrupos||'[]'),[]));vistos.add(code);guard(()=>localStorage.quartaGrupos=JSON.stringify([...vistos]));
+  (async()=>{if(dono)(await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',uid)))).docs.forEach(x=>vistos.add(x.id));
+    const l=await Promise.all([...vistos].map(async id=>{try{if(!(await F.getDoc(F.doc(fs,'grupos',id))).exists())return null;const c=(await F.getDoc(F.doc(fs,'grupos/'+id+'/meta/config'))).data()||{};return{id,name:c.name||'Futebol',wd:c.wd??3}}catch{return null}}));onGroups(l.filter(Boolean),code)})().catch(()=>{});
+  onGroups([],code);
+  const cria=async(o,pl)=>{const g=codigo(),b0='grupos/'+g+'/';await F.setDoc(F.doc(fs,'grupos',g),{dono:uid});const b=F.writeBatch(fs);b.set(F.doc(fs,b0+'meta/config'),o);pl.forEach(([k,p])=>b.set(F.doc(fs,b0+'players/'+k),p));await b.commit();
+    for(const[,p]of pl)if(p.photo){const d=await F.getDoc(F.doc(fs,base+'photos/'+p.photo)).catch(()=>null);if(d?.exists())await F.setDoc(F.doc(fs,b0+'photos/'+p.photo),d.data()).catch(()=>{})}
+    return g};
+  return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:dono,cria,vai:ir,
     link:loc.origin+loc.pathname+'?g='+code,
     login:()=>login().catch(x=>{throw falha(x)}),
     instalado:matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
