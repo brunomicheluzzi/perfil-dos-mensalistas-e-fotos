@@ -26,7 +26,10 @@ export async function open(main,{onPhoto,onError,onGroups}){
   const ir=g=>{guard(()=>localStorage.quartaGrupo=g);const u=new URL(loc);u.search='?g='+g;u.hash='';location.replace(u)};
   const login=async()=>{const{user}=await google();
     const l=await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',user.uid)));
-    if(!l.empty)return ir((l.docs.find(x=>x.id===guard(()=>localStorage.quartaGrupo))||l.docs[0]).id);
+    const ids=l.docs.map(x=>x.id),ult=guard(()=>localStorage.quartaGrupo);
+    if(ids.includes(ult))return ir(ult);
+    // Celular novo: abre o primeiro grupo criado (só os seguintes têm data de criação).
+    if(ids.length){const q=await Promise.all(ids.map(async id=>[(await F.getDoc(F.doc(fs,'grupos/'+id+'/meta/config'))).data()?.ts||0,id]));return ir(q.sort((a,b)=>a[0]-b[0])[0][1])}
     const d=await F.getDoc(F.doc(fs,'sistema/dono'));
     if(d.exists())throw{code:'outro-dono'};
     const g=codigo(),b=F.writeBatch(fs);
@@ -51,7 +54,7 @@ export async function open(main,{onPhoto,onError,onGroups}){
   (async()=>{if(dono)(await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',uid)))).docs.forEach(x=>vistos.add(x.id));
     const l=await Promise.all([...vistos].map(async id=>{try{if(!(await F.getDoc(F.doc(fs,'grupos',id))).exists())return null;const c=(await F.getDoc(F.doc(fs,'grupos/'+id+'/meta/config'))).data()||{};return{id,name:c.name||'Futebol',wd:c.wd??3}}catch{return null}}));onGroups(l.filter(Boolean),code)})().catch(()=>{});
   onGroups([],code);
-  const cria=async(o,pl)=>{const g=codigo(),b0='grupos/'+g+'/';await F.setDoc(F.doc(fs,'grupos',g),{dono:uid});const b=F.writeBatch(fs);b.set(F.doc(fs,b0+'meta/config'),o);pl.forEach(([k,p])=>b.set(F.doc(fs,b0+'players/'+k),p));await b.commit();
+  const cria=async(o,pl)=>{const g=codigo(),b0='grupos/'+g+'/';await F.setDoc(F.doc(fs,'grupos',g),{dono:uid});const b=F.writeBatch(fs);b.set(F.doc(fs,b0+'meta/config'),{...o,ts:Date.now()});pl.forEach(([k,p])=>b.set(F.doc(fs,b0+'players/'+k),p));await b.commit();
     for(const[,p]of pl)if(p.photo){const d=await F.getDoc(F.doc(fs,base+'photos/'+p.photo)).catch(()=>null);if(d?.exists())await F.setDoc(F.doc(fs,b0+'photos/'+p.photo),d.data()).catch(()=>{})}
     return g};
   return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:dono,cria,vai:ir,
