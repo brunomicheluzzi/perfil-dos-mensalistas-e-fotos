@@ -6,10 +6,12 @@ const loc=new URL(location.href),guard=(f,d)=>{try{return f()}catch{return d}};
 function instalavel(){
   const add=(t,o)=>document.head.append(Object.assign(document.createElement(t),o));
   // No iPhone o ícone tem memória separada do Safari: sem manifesto ele guarda o endereço aberto, com o código do grupo.
-  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:'Futebol'})}
+  if(iphone()){add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:'Futebol'})}
   else add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'site/icone-192.png'});
   add('meta',{name:'theme-color',content:'#323a45'});
   navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+const iphone=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const noIcone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let convite=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e});
 
@@ -47,7 +49,18 @@ export async function open(main,{onPhoto,onError,onGroups}){
     const b=tela('Você foi convidado','Crie seu perfil, coloque sua foto e confirme presença. Só você mexe no seu perfil.','Entrar com Google'),a=document.getElementById('aviso');
     b.insertAdjacentHTML('afterend','<button id="semconta" style="margin-left:8px">Entrar sem conta</button>');
     const vai=(f,t)=>()=>{a.textContent=t;f().then(()=>location.reload()).catch(x=>{console.error(x);a.textContent=falha(x)})};
-    b.onclick=vai(google,'Abrindo o Google…');document.getElementById('semconta').onclick=vai(()=>U.signInAnonymously(auth),'Entrando…');return para()}
+    b.onclick=vai(google,'Abrindo o Google…');document.getElementById('semconta').onclick=vai(()=>U.signInAnonymously(auth),'Entrando…');
+    if(iphone()&&!noIcone())a.insertAdjacentHTML('beforebegin','<p>Quer o ícone na tela inicial? Adicione antes (Compartilhar, Adicionar à Tela de Início) e crie o perfil por ele.</p>');
+    a.insertAdjacentHTML('afterend','<details id="trazer"><summary>Já tenho perfil sem conta</summary><form><label for="acesso">Cole o código do seu acesso<input id="acesso" autocomplete="off" required></label><p>No lugar onde você criou o perfil, abra Ajustes e toque em Copiar meu acesso.</p><button>Abrir meu perfil</button></form></details>');
+    const errado='Esse código não funcionou. Copie de novo em Ajustes.';
+    if(guard(()=>sessionStorage.trazendo)){guard(()=>sessionStorage.removeItem('trazendo'));a.textContent=errado;document.getElementById('trazer').open=true}
+    document.querySelector('#trazer form').onsubmit=e=>{e.preventDefault();
+      try{const{u,r}=JSON.parse(atob(document.getElementById('acesso').value.trim().replace(/^perfil-/,'')));if(typeof u!=='string'||typeof r!=='string'||!u||!r)throw 0;
+        // Mesmo formato em que o Firebase guarda o login; ao recarregar, ele confere o código com o servidor.
+        localStorage.setItem('firebase:authUser:'+cfg.apiKey+':[DEFAULT]',JSON.stringify({uid:u,emailVerified:false,isAnonymous:true,providerData:[],stsTokenManager:{refreshToken:r},apiKey:cfg.apiKey,appName:'[DEFAULT]'}));sessionStorage.trazendo=1;location.reload()}
+      catch{a.textContent=errado}};
+    return para()}
+  guard(()=>sessionStorage.removeItem('trazendo'));
   const grupo=await F.getDoc(F.doc(fs,'grupos',code));
   if(!grupo.exists()){guard(()=>localStorage.removeItem('quartaGrupo'));return porta('Link inválido','Peça ao organizador para mandar o convite de novo.')}
   const meu=grupo.data().dono===auth.currentUser.uid,ficha=async id=>(await F.getDoc(F.doc(fs,'grupos/'+id+'/meta/config'))).data()||{};
@@ -79,8 +92,10 @@ export async function open(main,{onPhoto,onError,onGroups}){
     nome:auth.currentUser.displayName||'',anonimo:auth.currentUser.isAnonymous,
     // Liga o perfil feito sem conta ao Google da pessoa, sem perder nada.
     guardar:()=>(globalThis.QUARTA_TESTE?.ligarConta?globalThis.QUARTA_TESTE.ligarConta(U,auth):U.linkWithPopup(auth.currentUser,new U.GoogleAuthProvider())).then(()=>location.reload()).catch(x=>{console.error(x);throw /already-in-use/.test(x?.code||'')?'Esse Google já tem outro perfil. Para usar aquele, toque em Sair e entre com o Google.':falha(x)}),
+    // Quem tem este código entra como a pessoa: só vai para a área de transferência, nunca para o link.
+    acesso:()=>'perfil-'+btoa(JSON.stringify({u:uid,r:auth.currentUser.refreshToken})),
     sair:()=>U.signOut(auth).then(()=>location.reload()),
-    instalado:matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+    instalado:noIcone(),
     instalar:async()=>{if(!convite)return false;convite.prompt();convite=null;return true},
     assets:{
       async upload(b){const d=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)}),r=F.doc(F.collection(fs,base+'photos'));await F.setDoc(r,{d});fotos[r.id]=d;return{id:r.id}},
