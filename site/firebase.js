@@ -21,7 +21,7 @@ export async function open(main,{onPhoto,onError,onGroups}){
   const app=A.initializeApp(cfg),auth=U.getAuth(app),fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
   globalThis.QUARTA_TESTE?.ligar?.(A,U,F,auth,fs);
   await auth.authStateReady();
-  const google=globalThis.QUARTA_TESTE?.google?()=>globalThis.QUARTA_TESTE.google(U,auth):()=>U.signInWithPopup(auth,new U.GoogleAuthProvider());
+  const google=globalThis.QUARTA_TESTE?.google?()=>globalThis.QUARTA_TESTE.google(U,auth):()=>{const g=new U.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});return U.signInWithPopup(auth,g)};
   const codigo=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(n=>'abcdefghijkmnpqrstuvwxyz23456789'[n%32]).join('');
   const ir=g=>{guard(()=>localStorage.quartaGrupo=g);const u=new URL(loc);u.search='?g='+g;u.hash='';location.replace(u)};
   const login=async()=>{const{user}=await google();
@@ -31,10 +31,10 @@ export async function open(main,{onPhoto,onError,onGroups}){
     // Celular novo: abre o primeiro grupo criado (só os seguintes têm data de criação).
     if(todos.length)return ir((vivos.length?vivos:todos).sort((a,b)=>(a.ts||0)-(b.ts||0))[0].id);
     const d=await F.getDoc(F.doc(fs,'sistema/dono'));
-    if(d.exists())throw{code:'outro-dono'};
+    if(d.exists())throw{code:'outro-dono',email:user.email||''};
     const g=codigo(),b=F.writeBatch(fs);
     b.set(F.doc(fs,'sistema/dono'),{uid:user.uid});b.set(F.doc(fs,'grupos',g),{dono:user.uid});await b.commit();ir(g)};
-  const falha=x=>x?.code==='outro-dono'?'Essa conta não é a do organizador. Se você recebeu um convite, abra pelo link dele.':/operation-not-allowed|configuration-not-found|admin-restricted/.test(x?.code||'')?'Esse jeito de entrar ainda não está ativado no Firebase.':/unauthorized-domain/.test(x?.code||'')?'Este endereço ainda não está autorizado no Firebase.':/popup-blocked|not-supported/.test(x?.code||'')?'O navegador bloqueou a janela do Google. Abra este endereço direto no Safari ou no Chrome.':/popup|cancel/.test(x?.code||'')?'O login foi fechado antes de terminar.':'Não consegui entrar. Confira a internet e tente de novo.'+(x?.code?' ('+x.code+')':'');
+  const falha=x=>x?.code==='outro-dono'?'Você entrou com '+(x.email||'outra conta')+', que não é a do organizador. Toque de novo e escolha a conta certa. Se recebeu um convite, abra pelo link dele.':/operation-not-allowed|configuration-not-found|admin-restricted/.test(x?.code||'')?'Esse jeito de entrar ainda não está ativado no Firebase.':/unauthorized-domain/.test(x?.code||'')?'Este endereço ainda não está autorizado no Firebase.':/popup-blocked|not-supported/.test(x?.code||'')?'O navegador bloqueou a janela do Google. Abra este endereço direto no Safari ou no Chrome.':/popup|cancel/.test(x?.code||'')?'O login foi fechado antes de terminar.':'Não consegui entrar. Confira a internet e tente de novo.'+(x?.code?' ('+x.code+')':'');
   const code=loc.searchParams.get('g')||guard(()=>localStorage.quartaGrupo,'')||'';
   const porta=(h,p)=>{const b=tela(h,p,'Entrar com Google');b.onclick=()=>{const a=document.getElementById('aviso');a.textContent='Abrindo o Google…';login().catch(x=>{console.error(x);a.textContent=falha(x)})};return para()};
   if(!/^[a-z0-9]{20}$/.test(code))return porta('Futebol de quarta','Recebeu um convite? Abra pelo link que o organizador mandou. Se o organizador é você, entre com o Google.');
