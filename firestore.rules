@@ -1,8 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
+    function google() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    // Amigo pode entrar com Google ou sem conta (anônimo); nos dois casos o login só mexe na própria ficha.
     function logado() { return request.auth != null; }
-    function google() { return logado() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
 
     // O primeiro login com Google que criar o grupo vira o único organizador deste app.
     match /sistema/dono {
@@ -31,11 +32,11 @@ service cloud.firestore {
         function ficha() { return curto('foot', 20) && curto('num', 3) && curto('born', 10) && curto('since', 4) && curto('club', 40) && curto('photo', 40) && curto('fn', 20) && request.resource.data.pos in ['G', 'L']; }
         allow read: if logado();
         allow write: if dono();
-        // Quem não está na lista entra como convidado; a ficha pode ser preenchida pelo próprio jogador.
-        allow create: if logado() && ficha() && request.resource.data.keys().hasOnly(['name','pos','fn','lv','foot','num','born','since','club','guest','old'])
-          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
-          && request.resource.data.guest == true && request.resource.data.lv == 3 && request.resource.data.old == false;
-        allow update: if logado() && ficha() && mudou().hasOnly(['pos','fn','foot','num','born','since','club','photo']);
+        // Cada login cria e edita só a própria ficha. Nível e mensalista/diarista, depois, só o organizador muda.
+        function nome() { return request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40 && curto('full', 60); }
+        allow create: if logado() && p == request.auth.uid && ficha() && nome() && request.resource.data.keys().hasOnly(['name','full','pos','fn','lv','foot','num','born','since','club','guest','old'])
+          && request.resource.data.guest is bool && request.resource.data.lv == 3 && request.resource.data.old == false;
+        allow update: if logado() && p == request.auth.uid && ficha() && nome() && mudou().hasOnly(['name','full','pos','fn','foot','num','born','since','club','photo']);
       }
 
       match /photos/{f} {
@@ -56,7 +57,7 @@ service cloud.firestore {
       match /att/{a} {
         function valido() {
           let d = request.resource.data;
-          return a == d.date + '_' + d.pid && d.get('s', '') in ['', 'in', 'out'] && d.get('bb', '') in ['', 'in', 'out']
+          return a == d.date + '_' + d.pid && d.pid == request.auth.uid && d.get('s', '') in ['', 'in', 'out'] && d.get('bb', '') in ['', 'in', 'out']
             && d.get('bg', 0) is int && d.get('bg', 0) >= 0 && d.get('bg', 0) <= 9 && d.get('t', 0) is int;
         }
         // Impede furar a fila com horário falso.
@@ -69,9 +70,9 @@ service cloud.firestore {
         allow update: if logado() && valido() && marcada() && mudou().hasOnly(['s','t','bb','bg']) && (!('t' in mudou()) || agora());
       }
 
-      // Cada celular só vê e muda o próprio voto; o organizador lê todos para calcular a média.
+      // Cada um só vê e muda o próprio voto; o organizador lê todos para calcular a média.
       match /votes/{v} {
-        function votoOk() { let d = request.resource.data; return d.keys().hasOnly(['date','rater','v','uid']) && v == d.date + '_' + d.rater && d.uid == request.auth.uid && d.v is map && d.v.size() <= 80; }
+        function votoOk() { let d = request.resource.data; return d.keys().hasOnly(['date','rater','v','uid']) && v == d.date + '_' + d.rater && d.uid == request.auth.uid && (d.rater == request.auth.uid || dono()) && d.v is map && d.v.size() <= 80; }
         allow read: if dono() || (logado() && resource.data.uid == request.auth.uid);
         allow create: if logado() && votoOk();
         allow update: if logado() && resource.data.uid == request.auth.uid && votoOk();
