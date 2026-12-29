@@ -13,7 +13,7 @@ Os amigos abrem o link, escolhem o nome e confirmam, sem criar conta. Só o orga
 6. **Configurações do projeto > Seus apps > Web (`</>`)**: registre o app e copie o `firebaseConfig` para `site/config.js`, no lugar de `null`. Esses valores são públicos; quem protege os dados são as regras.
 7. No GitHub, **Settings > Pages**: Deploy from a branch, `main`, pasta `/ (root)`.
 8. Abra https://brunomicheluzzi.github.io/perfil-dos-mensalistas-e-fotos/ e entre com o Google **antes de divulgar o endereço**: a primeira conta a entrar vira a do organizador.
-9. Em **Elenco > Mandar o convite**, envie o link para o grupo.
+9. Em **Ajustes > Mandar o convite**, envie o link para o grupo.
 
 ## Bom saber
 
