@@ -63,8 +63,10 @@ service cloud.firestore {
         function agora() { let t = request.resource.data.get('t', 0); return t == 0 || (t > request.time.toMillis() - 3600000 && t < request.time.toMillis() + 600000); }
         allow read: if logado();
         allow write: if dono();
-        allow create: if logado() && valido() && agora() && request.resource.data.keys().hasOnly(['date','pid','s','t','bb','bg']);
-        allow update: if logado() && valido() && mudou().hasOnly(['s','t','bb','bg']) && (!('t' in mudou()) || agora());
+        // Só dá para confirmar depois que o organizador marca a pelada.
+        function marcada() { return get(/databases/$(db)/documents/grupos/$(g)/games/$(request.resource.data.date)).data.open == true; }
+        allow create: if logado() && valido() && marcada() && agora() && request.resource.data.keys().hasOnly(['date','pid','s','t','bb','bg']);
+        allow update: if logado() && valido() && marcada() && mudou().hasOnly(['s','t','bb','bg']) && (!('t' in mudou()) || agora());
       }
 
       // Cada celular só vê e muda o próprio voto; o organizador lê todos para calcular a média.

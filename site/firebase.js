@@ -6,7 +6,7 @@ const loc=new URL(location.href),guard=(f,d)=>{try{return f()}catch{return d}};
 function instalavel(){
   const add=(t,o)=>document.head.append(Object.assign(document.createElement(t),o));
   add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'site/icone-192.png'});
-  add('meta',{name:'theme-color',content:'#14693f'});
+  add('meta',{name:'theme-color',content:'#323a45'});
   navigator.serviceWorker?.register('sw.js').catch(()=>{})}
 let convite=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e});
