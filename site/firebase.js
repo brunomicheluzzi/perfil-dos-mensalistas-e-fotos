@@ -34,9 +34,9 @@ export async function open(main,{onPhoto,onError,onGroups}){
     if(d.exists())throw{code:'outro-dono'};
     const g=codigo(),b=F.writeBatch(fs);
     b.set(F.doc(fs,'sistema/dono'),{uid:user.uid});b.set(F.doc(fs,'grupos',g),{dono:user.uid});await b.commit();ir(g)};
-  const falha=x=>x?.code==='outro-dono'?'Essa conta não é a do organizador.':/popup|cancel/.test(x?.code||'')?'O login foi fechado antes de terminar.':'Não consegui entrar. Confira a internet e tente de novo.';
+  const falha=x=>x?.code==='outro-dono'?'Essa conta não é a do organizador.':/operation-not-allowed|configuration-not-found/.test(x?.code||'')?'O login com Google ainda não está ativado no Firebase.':/unauthorized-domain/.test(x?.code||'')?'Este endereço ainda não está autorizado no Firebase.':/popup-blocked|not-supported/.test(x?.code||'')?'O navegador bloqueou a janela do Google. Abra este endereço direto no Safari ou no Chrome.':/popup|cancel/.test(x?.code||'')?'O login foi fechado antes de terminar.':'Não consegui entrar. Confira a internet e tente de novo.'+(x?.code?' ('+x.code+')':'');
   const code=loc.searchParams.get('g')||guard(()=>localStorage.quartaGrupo,'')||'';
-  const porta=(h,p)=>{const b=tela(h,p,'Entrar com Google');b.onclick=()=>login().catch(x=>document.getElementById('aviso').textContent=falha(x));return para()};
+  const porta=(h,p)=>{const b=tela(h,p,'Entrar com Google');b.onclick=()=>{const a=document.getElementById('aviso');a.textContent='Abrindo o Google…';login().catch(x=>{console.error(x);a.textContent=falha(x)})};return para()};
   if(!/^[a-z0-9]{20}$/.test(code))return porta('Futebol de quarta','Recebeu um convite? Abra pelo link que o organizador mandou. Se o organizador é você, entre com o Google.');
   if(!auth.currentUser)await U.signInAnonymously(auth);
   const grupo=await F.getDoc(F.doc(fs,'grupos',code));
