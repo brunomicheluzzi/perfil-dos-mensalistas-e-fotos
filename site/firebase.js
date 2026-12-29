@@ -5,7 +5,9 @@ const loc=new URL(location.href),guard=(f,d)=>{try{return f()}catch{return d}};
 
 function instalavel(){
   const add=(t,o)=>document.head.append(Object.assign(document.createElement(t),o));
-  add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'site/icone-192.png'});
+  // No iPhone o ícone tem memória separada do Safari: sem manifesto ele guarda o endereço aberto, com o código do grupo.
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:'Futebol'})}
+  else add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'site/icone-192.png'});
   add('meta',{name:'theme-color',content:'#323a45'});
   navigator.serviceWorker?.register('sw.js').catch(()=>{})}
 let convite=null;
@@ -36,7 +38,10 @@ export async function open(main,{onPhoto,onError,onGroups}){
     b.set(F.doc(fs,'sistema/dono'),{uid:user.uid});b.set(F.doc(fs,'grupos',g),{dono:user.uid});await b.commit();ir(g)};
   const falha=x=>x?.code==='outro-dono'?'Você entrou com '+(x.email||'outra conta')+', que não é a do organizador. Toque de novo e escolha a conta certa. Se recebeu um convite, abra pelo link dele.':/operation-not-allowed|configuration-not-found|admin-restricted/.test(x?.code||'')?'Esse jeito de entrar ainda não está ativado no Firebase.':/unauthorized-domain/.test(x?.code||'')?'Este endereço ainda não está autorizado no Firebase.':/popup-blocked|not-supported/.test(x?.code||'')?'O navegador bloqueou a janela do Google. Abra este endereço direto no Safari ou no Chrome.':/popup|cancel/.test(x?.code||'')?'O login foi fechado antes de terminar.':'Não consegui entrar. Confira a internet e tente de novo.'+(x?.code?' ('+x.code+')':'');
   const code=loc.searchParams.get('g')||guard(()=>localStorage.quartaGrupo,'')||'';
-  const porta=(h,p)=>{const b=tela(h,p,'Entrar com Google');b.onclick=()=>{const a=document.getElementById('aviso');a.textContent='Abrindo o Google…';login().catch(x=>{console.error(x);a.textContent=falha(x)})};return para()};
+  const porta=(h,p)=>{const b=tela(h,p,'Entrar com Google');b.onclick=()=>{const a=document.getElementById('aviso');a.textContent='Abrindo o Google…';login().catch(x=>{console.error(x);a.textContent=falha(x)})};
+    document.getElementById('aviso').insertAdjacentHTML('afterend','<form id="colar"><label for="convite">Recebeu um convite? Cole o link aqui<input id="convite" autocomplete="off" required></label><button>Abrir convite</button></form>');
+    document.getElementById('colar').onsubmit=e=>{e.preventDefault();const c=(document.getElementById('convite').value.match(/[?&]g=([a-z0-9]{20})(?![a-z0-9])/)||[])[1];if(c)ir(c);else document.getElementById('aviso').textContent='Esse link não tem o código do grupo. Copie o convite inteiro que o organizador mandou.'};
+    return para()};
   if(!/^[a-z0-9]{20}$/.test(code))return porta('Futebol de quarta','Recebeu um convite? Abra pelo link que o organizador mandou. Se o organizador é você, entre com o Google.');
   if(!auth.currentUser){
     const b=tela('Você foi convidado','Crie seu perfil, coloque sua foto e confirme presença. Só você mexe no seu perfil.','Entrar com Google'),a=document.getElementById('aviso');
