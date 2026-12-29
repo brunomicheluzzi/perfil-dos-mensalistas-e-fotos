@@ -1,0 +1,38 @@
+// Testa o site com regras de verdade no emulador: organizador, amigo e tentativas proibidas.
+// FB=<pasta com npm i firebase@10.14.1>; rodar: firebase emulators:exec --project demo-quarta "node testes/site.js"
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+const R=path.resolve(__dirname,'..'),OUT=process.env.OUT||require('os').tmpdir(),T={html:'text/html',js:'text/javascript',png:'image/png',webmanifest:'application/manifest+json'};
+let bad=0;const ok=(n,v)=>{console.log(v?'ok  ':'ERRO',n);if(!v)bad++};
+(async()=>{const srv=http.createServer((q,r)=>{let p=new URL(q.url,'http://x').pathname;if(p==='/')p='/index.html';const f=path.join(R,p);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[p.split('.').pop()]||'text/plain'});r.end(fs.readFileSync(f))}).listen(5055);
+const b=await chromium.launch(),novo=async sub=>{const c=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  await c.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(process.env.FB,'node_modules/firebase',r.request().url().split('/').pop()))}));
+  await c.route('**/fonts.g*/**',r=>r.abort());
+  await c.addInitScript(sub=>{window.QUARTA_TESTE={config:{apiKey:'demo',projectId:'demo-quarta',authDomain:'x'},ligar(A,U,F,auth,db){U.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080);window.T={F,db,auth}},google:(U,auth)=>U.signInWithCredential(auth,U.GoogleAuthProvider.credential(JSON.stringify({sub,email:sub+'@x.com',email_verified:true})))}},sub);
+  const p=await c.newPage();p.on('pageerror',e=>{console.log('PAGE',e.message);bad++});p.setDefaultTimeout(8000);return p};
+const has=(p,t)=>p.locator('main').getByText(t).first().waitFor().then(()=>true,()=>false);
+const o=await novo('dono');await o.goto('http://localhost:5055/');await o.click('#entrar');await o.waitForURL(/\?g=/);const link=o.url().split('#')[0];
+await o.click('text=Colar lista');await o.fill('#f-txt','Bruno\nZé\nBia\nCaio\nDudu\nEdu');await o.click('dialog .pri');await o.click('dialog .pri');ok('organizador cadastra',await has(o,'Zé'));
+const a=await novo('amigo');await a.goto(link);await a.click('text=Escolher meu nome');await a.click('dialog >> text=Zé');
+await a.click('main [data-a=pres][data-v=in]');ok('organizador vê a confirmação ao vivo',await has(o,'Linha 1 de 15'));
+ok('amigo não vê controles',await a.locator('[data-a=draw],[data-a=arr],[data-i=round],[data-i=paste]').count()===0);await a.screenshot({path:OUT+'/s1.png'});
+await a.click('text=Não é você');await a.click('[data-a=novo]');await a.fill('#f-name','Primo');await a.click('dialog .pri');ok('amigo entra como convidado',await has(o,'Primo'));
+await a.click('[data-i=player]');const foto=await a.screenshot();await a.setInputFiles('#f-photo',{name:'f.png',mimeType:'image/png',buffer:foto});await a.selectOption('#f-foot','Esquerda');await a.click('dialog .pri');
+await a.click('main [data-a=pres][data-v=in]');ok('foto do amigo aparece para o organizador',await o.locator('.shirts img.av[src^="data:image/jpeg"]').waitFor().then(()=>true,()=>false));
+for(const n of['Bruno','Bia','Caio','Dudu'])await o.locator('.li',{hasText:n}).locator('[data-v=in]').click();
+await o.click('[data-a=draw]');await o.click('nav [data-i=vivo]');await o.click('[data-a=newm]');await o.click('[data-a=play]');await o.click('[data-i=goal]');await o.click('[data-a=scorer]');await o.click('dialog [data-a=passer] >> nth=0');
+await a.click('nav [data-i=vivo]');ok('amigo acompanha o gol ao vivo',await a.locator('.board .num',{hasText:/^1$/}).waitFor().then(()=>true,()=>false));ok('amigo não marca gol',await a.locator('[data-i=goal],[data-a=endm]').count()===0);await a.screenshot({path:OUT+'/s2.png'});
+await o.click('[data-i=lance]');await o.click('dialog [data-a=lance]');ok('defesa difícil não conta como gol',await has(o,/^Defesa difícil: /)&&await o.locator('.board .num',{hasText:/^1$/}).count()===1);await o.click('[data-a=endm]');await o.click('[data-a=tovote]');await a.click('nav [data-i=notas]');await a.click('[data-a=vote][data-v="0.5"]');await a.click('[data-a=ballot]');ok('voto do amigo chega',await has(o,'1 de 6 já avaliaram'));
+await o.click('[data-a=close]');await o.click('[data-a=close]');ok('amigo vê destaques',await has(a,'Craque da noite'));
+await o.click('nav [data-i=churras]');await o.click('text=Marcar churrasco');await o.fill('#f-total','100');await o.click('dialog .pri');await a.click('nav [data-i=churras]');await a.click('main [data-a=bb][data-v=in]');
+await a.click('text=Adicionar item');await a.fill('#f-x','Carvão');await a.click('dialog .pri');await a.click('[data-a=take]');ok('amigo leva item do churrasco',await has(o,'Carvão')&&await o.locator('.li',{hasText:'Carvão'}).getByText('Primo').waitFor().then(()=>true,()=>false));
+await o.click('header button');await o.click('[data-i=fees]');await o.fill('#f-fee','80');await o.click('dialog .pri');await o.click('[data-a=mpay]');await o.click('[data-i=cash]');await o.fill('#f-w','Campo');await o.fill('#f-v','30');await o.click('dialog .pri');ok('caixa soma mensalidade e desconta saída',await has(o,/50,00/));await o.waitForTimeout(300);await o.screenshot({path:OUT+'/s3.png',fullPage:true});await a.click('header button');await a.waitForTimeout(300);ok('amigo não vê mensalidade',await a.getByText('Mensalidade',{exact:true}).count()===0);await a.screenshot({path:OUT+'/s4.png',fullPage:true});
+for(const p of[o,a])ok('cabe na tela',await p.evaluate(()=>document.documentElement.scrollWidth)<=390);
+const neg=await a.evaluate(async g=>{const{F,db,auth}=T,B='grupos/'+g+'/',u=auth.currentUser.uid,r={},t=async(n,f)=>{try{await f();r[n]='PASSOU'}catch(e){r[n]=e.code}};
+  const D=p=>F.doc(db,B+p),pl=(await F.getDocs(F.collection(db,B+'players'))).docs,x=pl[0].id,gm=(await F.getDocs(F.collection(db,B+'games'))).docs[0];
+  await t('criar gol',()=>F.setDoc(D('events/x'),{date:'a'}));await t('mudar nível',()=>F.updateDoc(D('players/'+x),{lv:5}));await t('renomear',()=>F.updateDoc(D('players/'+x),{name:'z'}));await t('apagar jogador',()=>F.deleteDoc(D('players/'+x)));
+  await t('ler mensalidade',()=>F.getDocs(F.collection(db,B+'pay')));await t('ler caixa',()=>F.getDocs(F.collection(db,B+'cash')));await t('ler todos os votos',()=>F.getDocs(F.collection(db,B+'votes')));await t('mudar custo',()=>F.updateDoc(gm.ref,{bbq:{...gm.data().bbq,total:1}}));await t('mudar times',()=>F.updateDoc(gm.ref,{teams:[]}));
+  await t('marcar pago',()=>F.setDoc(D('att/2027-01-06_'+x),{date:'2027-01-06',pid:x,pd:true}));await t('furar fila',()=>F.setDoc(D('att/2027-01-06_'+x),{date:'2027-01-06',pid:x,s:'in',t:5}));await t('listar grupos',()=>F.getDocs(F.collection(db,'grupos')));await t('tomar o grupo',()=>F.updateDoc(F.doc(db,'grupos/'+g),{dono:u}));await t('mudar regras',()=>F.setDoc(D('meta/config'),{per:1}));return r},new URL(link).searchParams.get('g'));
+for(const n in neg)ok('proibido: '+n,neg[n]==='permission-denied');
+const i=await novo('intruso');await i.goto('http://localhost:5055/');await i.click('#entrar');ok('outro Google não vira organizador',await has(i,'não é a do organizador'));
+const o2=await novo('dono');await o2.goto('http://localhost:5055/');await o2.click('#entrar');await o2.waitForURL(link+'**').then(()=>ok('organizador volta em outro celular',true),()=>ok('organizador volta em outro celular',false));
+await b.close();srv.close();console.log(bad?bad+' falha(s)':'tudo certo');process.exit(bad?1:0)})().catch(e=>{console.log('FALHOU',e.message.slice(0,600));process.exit(1)})

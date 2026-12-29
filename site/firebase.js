@@ -1,0 +1,56 @@
+// Faz o app rodar fora do Claude: mesmo formato do banco do Claude, com o Firestore por trás.
+import config from './config.js';
+const V='https://www.gstatic.com/firebasejs/10.14.1/';
+const loc=new URL(location.href),guard=(f,d)=>{try{return f()}catch{return d}};
+
+function instalavel(){
+  const add=(t,o)=>document.head.append(Object.assign(document.createElement(t),o));
+  add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'site/icone-192.png'});
+  add('meta',{name:'theme-color',content:'#14693f'});
+  navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+let convite=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e});
+
+export async function open(main,{onPhoto,onError}){
+  instalavel();
+  const tela=(h,p,bt)=>{main.innerHTML=`<section class="pitch"><div class="w"><h1>${h}</h1><p>${p}</p>${bt?`<button class="pri" id="entrar">${bt}</button>`:''}<p id="aviso" role="status"></p></div></section>`;return document.getElementById('entrar')};
+  const para=()=>new Promise(()=>{});
+  const cfg=globalThis.QUARTA_TESTE?.config||config;
+  if(!cfg){tela('Quase lá','O app ainda não está ligado ao Firebase. Siga o passo a passo do README.');return para()}
+  const [A,U,F]=await Promise.all(['app','auth','firestore'].map(m=>import(V+'firebase-'+m+'.js')));
+  const app=A.initializeApp(cfg),auth=U.getAuth(app),fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+  globalThis.QUARTA_TESTE?.ligar?.(A,U,F,auth,fs);
+  await auth.authStateReady();
+  const google=globalThis.QUARTA_TESTE?.google?()=>globalThis.QUARTA_TESTE.google(U,auth):()=>U.signInWithPopup(auth,new U.GoogleAuthProvider());
+  const ir=g=>{guard(()=>localStorage.quartaGrupo=g);const u=new URL(loc);u.search='?g='+g;u.hash='';location.replace(u)};
+  const login=async()=>{const{user}=await google();
+    const l=await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',user.uid)));
+    if(!l.empty)return ir(l.docs[0].id);
+    const d=await F.getDoc(F.doc(fs,'sistema/dono'));
+    if(d.exists())throw{code:'outro-dono'};
+    const g=[...crypto.getRandomValues(new Uint8Array(20))].map(n=>'abcdefghijkmnpqrstuvwxyz23456789'[n%32]).join(''),b=F.writeBatch(fs);
+    b.set(F.doc(fs,'sistema/dono'),{uid:user.uid});b.set(F.doc(fs,'grupos',g),{dono:user.uid});await b.commit();ir(g)};
+  const falha=x=>x?.code==='outro-dono'?'Essa conta não é a do organizador.':/popup|cancel/.test(x?.code||'')?'O login foi fechado antes de terminar.':'Não consegui entrar. Confira a internet e tente de novo.';
+  const code=loc.searchParams.get('g')||guard(()=>localStorage.quartaGrupo,'')||'';
+  const porta=(h,p)=>{const b=tela(h,p,'Entrar com Google');b.onclick=()=>login().catch(x=>document.getElementById('aviso').textContent=falha(x));return para()};
+  if(!/^[a-z0-9]{20}$/.test(code))return porta('Futebol de quarta','Recebeu um convite? Abra pelo link que o organizador mandou. Se o organizador é você, entre com o Google.');
+  if(!auth.currentUser)await U.signInAnonymously(auth);
+  const grupo=await F.getDoc(F.doc(fs,'grupos',code));
+  if(!grupo.exists()){guard(()=>localStorage.removeItem('quartaGrupo'));return porta('Link inválido','Peça ao organizador para mandar o convite de novo.')}
+  guard(()=>localStorage.quartaGrupo=code);
+  const uid=auth.currentUser.uid,base='grupos/'+code+'/',erro=x=>({code:x?.code==='permission-denied'?'invalid_argument':x?.code||'unavailable'});
+  // Sem sinal na quadra o Firestore guarda e envia depois; não deixa a tela esperando.
+  const grava=p=>{let solto=false;p=p.catch(x=>{if(solto)onError(erro(x));else throw erro(x)});return Promise.race([p,new Promise(r=>setTimeout(()=>{solto=true;r()},2500))])};
+  const ouve=(r,n,e)=>F.onSnapshot(r,{includeMetadataChanges:true},n,x=>e?.(erro(x)));
+  const col=q=>({where:(a,o,v)=>col(F.query(q,F.where(a,o,v))),onSnapshot:(n,e)=>ouve(q,n,e)});
+  const doc=p=>{const r=F.doc(fs,base+p);return{onSnapshot:(n,e)=>ouve(r,n,e),set:d=>grava(F.setDoc(r,d)),update:d=>grava(F.updateDoc(r,d)),delete:()=>grava(F.deleteDoc(r))}};
+  const fotos={};
+  return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:grupo.data().dono===uid,
+    link:loc.origin+loc.pathname+'?g='+code,
+    login:()=>login().catch(x=>{throw falha(x)}),
+    instalado:matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+    instalar:async()=>{if(!convite)return false;convite.prompt();convite=null;return true},
+    assets:{
+      async upload(b){const d=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)}),r=F.doc(F.collection(fs,base+'photos'));await F.setDoc(r,{d});fotos[r.id]=d;return{id:r.id}},
+      delete:id=>F.deleteDoc(F.doc(fs,base+'photos/'+id)),
+      src(id){if(!(id in fotos)){fotos[id]='';F.getDoc(F.doc(fs,base+'photos/'+id)).then(s=>{const d=s.data()?.d||'';if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d)){fotos[id]=d;onPhoto()}}).catch(()=>{delete fotos[id]})}return fotos[id]}}}}
