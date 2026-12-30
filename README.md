@@ -1,7 +1,7 @@
 # Futebol de quarta
 
 App da pelada de quarta: presença, sorteio, jogo ao vivo, notas, churrasco, ranking, mensalistas e caixa.
-Cada um abre o convite, entra com o Google ou sem conta, cria o próprio perfil e confirma. Ninguém mexe no perfil do outro; só o organizador edita todos.
+Cada um abre o convite, entra com o Google ou sem conta, cria o próprio perfil e confirma. Ninguém mexe no perfil do outro; só o organizador e os administradores editam todos.
 
 ## Colocar no ar
 
@@ -18,7 +18,8 @@ Cada um abre o convite, entra com o Google ou sem conta, cria o próprio perfil 
 ## Bom saber
 
 - O link do convite é a chave do grupo: quem tem o link vê nomes, fotos e datas de nascimento depois de entrar. Mande só no grupo da quarta e não o publique aqui.
-- Mensalidade, caixa e votos individuais só o organizador lê.
+- Mensalidade, caixa e votos individuais só o organizador e os administradores leem.
+- O organizador escolhe os administradores em Elenco. Eles fazem tudo, menos escolher administradores e excluir grupo.
 
 ## Testes
 

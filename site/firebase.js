@@ -78,6 +78,12 @@ export async function open(main,{onPhoto,onError,onGroups}){
   const fotos={};
   // Organizador vê todos os seus grupos; amigo vê os grupos cujos convites já abriu neste celular.
   const dono=grupo.data().dono===uid,vistos=new Set(guard(()=>JSON.parse(localStorage.quartaGrupos||'[]'),[]));vistos.add(code);guard(()=>localStorage.quartaGrupos=JSON.stringify([...vistos]));
+  // Administradores: ids dos logins escolhidos pelo organizador; org é a ficha do próprio organizador.
+  const refAdm=F.doc(fs,base+'meta/admins');let adm=(await F.getDoc(refAdm).catch(()=>null))?.data()||{};
+  const sou=()=>!dono&&(adm.ids||[]).includes(uid);let ajuda=sou();
+  if(ajuda)ajuda=await F.getDoc(F.doc(fs,base+'pay/x')).then(()=>true,()=>false); // regras antigas ainda não conhecem administradores
+  const era=sou();
+  F.onSnapshot(refAdm,s=>{if(s.metadata.hasPendingWrites&&!dono)return;adm=s.data()||{};if(!s.metadata.fromCache&&sou()!==era)return location.reload();onPhoto()},()=>{});
   const lista=async()=>{if(dono)(await F.getDocs(F.query(F.collection(fs,'grupos'),F.where('dono','==',uid)))).docs.forEach(x=>vistos.add(x.id));
     const l=await Promise.all([...vistos].map(async id=>{try{if(!(await F.getDoc(F.doc(fs,'grupos',id))).exists())return null;const c=await ficha(id);if(c.fora&&!dono)return null;const n=dono?(await F.getDocs(F.collection(fs,'grupos/'+id+'/players')).catch(()=>null))?.docs.filter(x=>!x.data().old).length:undefined;return{id,name:c.name||'Futebol de '+['domingo','segunda','terça','quarta','quinta','sexta','sábado'][c.wd??3],wd:c.wd??3,time:c.time||'',n,fora:!!c.fora}}catch{return null}}));onGroups(l.filter(Boolean),code)};
   lista().catch(()=>{});
@@ -87,7 +93,10 @@ export async function open(main,{onPhoto,onError,onGroups}){
     return g};
   // Excluir só esconde o grupo: nada é apagado e dá para trazer de volta.
   const tira=async(id,fora)=>{await F.setDoc(F.doc(fs,'grupos/'+id+'/meta/config'),{fora},{merge:true});await lista()};
-  return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:dono,cria,vai:ir,tira,
+  return{collection:c=>col(F.collection(fs,base+c)),doc,uid,owner:dono||ajuda,chefe:dono,cria,
+    admins:()=>adm.ids||[],org:()=>adm.org||'',
+    admin:(id,on)=>F.setDoc(refAdm,{ids:on?F.arrayUnion(id):F.arrayRemove(id)},{merge:true}),
+    marca:id=>F.setDoc(refAdm,{org:id},{merge:true}),vai:ir,tira,
     link:loc.origin+loc.pathname+'?g='+code,
     nome:auth.currentUser.displayName||'',anonimo:auth.currentUser.isAnonymous,
     // Liga o perfil feito sem conta ao Google da pessoa, sem perder nada.

@@ -63,6 +63,7 @@ input[type=checkbox]{width:22px;min-height:22px;height:22px;margin:0;flex:none;a
 .tag{font-weight:600;padding:6px 10px;border-radius:8px;background:var(--soft);color:var(--ink)}
 .step button{min-width:44px;padding-inline:8px}.av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;display:block}.shirts .av{margin:0 auto 2px;border:2px solid #fff}.big{width:112px;height:112px;margin-bottom:10px}
 .step{display:flex;align-items:center;gap:4px}.step .v{width:54px;padding:0;font-size:18px}
+.cargo{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#2a7f74;color:#fff;font-size:12px;font-weight:600}
 </style></head><body>
 <header><div class="w"><div><b id="tit">Próxima pelada</b><button id="gname" data-a="dlg" data-i="grupos" aria-label="Trocar de grupo">Futebol</button></div></div></header>
 <div id="msg" class="w"></div>
@@ -152,9 +153,12 @@ const shirt=(c,o)=>`<svg viewBox="0 0 44 40" aria-hidden="true"><path d="M14 3 4
 const pic=(id,c='')=>{const p=DB.players[id]?.photo;if(!/^[\w-]+$/.test(p||''))return'';const u=assets?.src?assets.src(p):'/_blob/'+p;return u?`<img class="av ${c}" src="${u}" alt="">`:''};
 /* no site próprio só o organizador mexe em tudo; no Claude todos que gravam são organizadores */
 const own=()=>db?.owner!==false;
+/* chefe: só o organizador. Administradores fazem o resto, mas não escolhem administradores nem excluem grupo. */
+const chefe=()=>own()&&db?.chefe!==false,isAdm=id=>!!db?.admins?.().includes(id),cargo=id=>!db?.admins?'':db.org()===id?'organizador':isAdm(id)?'administrador':'';
+const CHEFE=new Set(['limpar','tiragr','voltagr','setme','adm']),DCHEFE=new Set(['me','ngrupo','adms']);
 const ADM=new Set('arr draw mv newm play endm dropm delev tovote close reopen mpay gpay paid delit nobbq arch pick mon scorer own passer lance delc'.split(' ')),ADMD=new Set(['round','paste','check','cfg','fees','move','goal','bbq','lance','cash','ngrupo']);
-const may=d=>own()||!(ADM.has(d.a)||(d.a==='dlg'&&(ADMD.has(d.i)||(d.i==='player'&&d.v!==S.me)))||['limpar','tiragr','voltagr'].includes(d.a)||d.a==='setme'||(d.a==='dlg'&&d.i==='me')||(['pres','bb'].includes(d.a)&&d.i!==S.me));
-const limit=()=>{if(!own())main.querySelectorAll('[data-a]').forEach(b=>{if(may(b.dataset))return;if(b.dataset.a==='pick'||b.dataset.i==='move'||b.matches('.pri[aria-pressed],.on')){const x=document.createElement('span');x.innerHTML=b.innerHTML;x.className=b.dataset.i==='move'?'li':'tag';b.replaceWith(x)}else b.remove()})};
+const may=d=>!chefe()&&(CHEFE.has(d.a)||(d.a==='dlg'&&DCHEFE.has(d.i)))?false:own()||!(ADM.has(d.a)||(d.a==='dlg'&&(ADMD.has(d.i)||(d.i==='player'&&d.v!==S.me)))||['limpar','tiragr','voltagr'].includes(d.a)||d.a==='setme'||(d.a==='dlg'&&d.i==='me')||(['pres','bb'].includes(d.a)&&d.i!==S.me));
+const limit=()=>{if(!chefe())main.querySelectorAll('[data-a]').forEach(b=>{if(may(b.dataset))return;if(b.dataset.a==='pick'||b.dataset.i==='move'||b.matches('.pri[aria-pressed],.on')){const x=document.createElement('span');x.innerHTML=b.innerHTML;x.className=b.dataset.i==='move'?'li':'tag';b.replaceWith(x)}else b.remove()})};
 const posn=p=>p.fn||(p.pos==='G'?'Goleiro':'Linha');
 const month=()=>S.mon||ds(new Date()).slice(0,7);
 const paid=()=>DB.pay[month()]?.p||{};
@@ -244,8 +248,11 @@ ranking(){const k=S.metric,[t,d]=RK[k],l=season(per()).filter(x=>x[k]>0).sort((a
 ajustes(){const f=cfg();return`<div class="w"><h2>Regras do jogo</h2><p>${f.per} na linha por time, partidas de ${f.min} min${f.goals?` ou ${f.goals} gols`:''}. Até ${f.maxL} de linha e ${f.maxG} goleiros.</p><p>${e(f.time?'Toda '+DIAS[f.wd]+' às '+f.time:'Horário a definir')}${f.place?', '+e(f.place):''}</p><button data-a="dlg" data-i="cfg">Editar regras</button>${acc()}</div>`},
 resenha(){return RES[S.res]?RES[S.res]():`<div class="w"><div class="menu">${MENU.map(([i,t,d,p])=>`<button data-a="${i==='ranking'?'tab':'res'}" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${t}<small>${d}</small></button>`).join('')}</div></div>`},
 fin(){return`<div class="w"><div class="sub">${[['resumo','Resumo'],['caixa','Caixa'],['jogadores','Jogadores']].map(([i,t])=>`<button data-a="set" data-k="fin" data-i="${i}" ${S.fin===i?'aria-current="true"':''}>${t}</button>`).join('')}</div></div>${S.fin==='resumo'?finV():`<div class="w">${S.fin==='caixa'?cashV():payV()}</div>`}`},
-elenco(){return`<div class="w">${falta()}<div class="me"><h3>${e(gn())}</h3><p>${e(DIAS[cfg().wd][0].toUpperCase()+DIAS[cfg().wd].slice(1))}${cfg().time?' às '+e(cfg().time):''}. ${subs_().length} mensalistas, ${act().length-subs_().length} diaristas</p><div class="row" style="margin-bottom:0"><button data-a="dlg" data-i="grupos">Trocar de grupo</button><button data-a="dlg" data-i="ngrupo">Criar grupo</button></div></div>${act().length?`<div class="row"><button class="pri" data-a="dlg" data-i="player">Adicionar jogador</button><button data-a="dlg" data-i="paste">Colar lista</button><button data-a="limpar">Excluir todos menos eu</button></div>${group('Mensalistas',subs_())}${group('Diaristas',act().filter(p=>p.guest))}`:falta()?'':noPl()}</div>`}};
-const linha=p=>`<div class="li">${pic(p.id)}<button class="nm" style="display:block" data-a="dlg" data-i="prof" data-v="${p.id}">${e(p.name)}<br><small>${e(posn(p))}${own()?`, nível ${p.lv||3}`:''}${p.guest?', diarista':''}</small></button><button data-a="dlg" data-i="player" data-v="${p.id}">Editar</button></div>`;
+elenco(){return`<div class="w">${falta()}<div class="me"><h3>${e(gn())}</h3><p>${e(DIAS[cfg().wd][0].toUpperCase()+DIAS[cfg().wd].slice(1))}${cfg().time?' às '+e(cfg().time):''}. ${subs_().length} mensalistas, ${act().length-subs_().length} diaristas</p><div class="row" style="margin-bottom:0"><button data-a="dlg" data-i="grupos">Trocar de grupo</button><button data-a="dlg" data-i="ngrupo">Criar grupo</button></div></div>${act().length?`<div class="row"><button class="pri" data-a="dlg" data-i="player">Adicionar jogador</button><button data-a="dlg" data-i="paste">Colar lista</button><button data-a="limpar">Excluir todos menos eu</button></div>${equipe()}${group('Mensalistas',subs_())}${group('Diaristas',act().filter(p=>p.guest))}`:falta()?'':noPl()}</div>`}};
+const linha=p=>`<div class="li">${pic(p.id)}<button class="nm" style="display:block" data-a="dlg" data-i="prof" data-v="${p.id}">${e(p.name)}<br><small>${e(posn(p))}${own()?`, nível ${p.lv||3}`:''}${p.guest?', diarista':''}</small>${cargo(p.id)?` <span class="cargo">${cargo(p.id)}</span>`:''}</button><button data-a="dlg" data-i="player" data-v="${p.id}">Editar</button></div>`;
+const equipe=()=>{if(!db?.admins)return'';const l=act().filter(p=>cargo(p.id)).sort((a,b)=>(cargo(b.id)==='organizador')-(cargo(a.id)==='organizador'));if(!l.length&&!chefe())return'';return`<h2>Administradores (${l.length})</h2>${l.map(p=>`<div class="li">${pic(p.id)}<span><b>${e(p.name)}</b><br><small>${cargo(p.id)==='organizador'?'Organizador':'Administrador'}</small></span></div>`).join('')}<div class="row"><button data-a="dlg" data-i="adms">Escolher administradores</button></div>`};
+// Guarda qual ficha é a do organizador, para os amigos verem.
+const marcaOrg=()=>{if(db?.marca&&chefe()&&DB.players[S.me]&&db.org()!==S.me)db.marca(S.me).catch(()=>{})};
 const group=(t,l)=>`<h2>${t} (${l.length})</h2>${l.length?l.map(linha).join('')+`<div class="row">${wa(`*${gn()}: ${t.toLowerCase()} (${l.length})*\n`+l.map((p,i)=>`${i+1}. ${p.name}`).join('\n'),'Mandar a lista')}</div>`:'<p class="mut">Ninguém ainda. Para mudar, toque em Editar no jogador e marque ou desmarque Diarista.</p>'}`;
 function acc(){if(!db?.link)return'';const t=`*${gn()}*\nAbre o link, cria teu perfil com foto e confirma presença:\n${db.link}`;
   return(own()?`<h2>Convidar a galera</h2><p>Quem abre este link cria o próprio perfil, com Google ou sem conta. Cada um só mexe no seu. Mande só no grupo do futebol.</p><div class="row">${wa(t,'Mandar o convite')}</div>`:'')+(db.instalado?'':`<h2>Ter o app no celular</h2><p>No iPhone: abra no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”. No Android: toque em Instalar ou, no menu do Chrome, em “Adicionar à tela inicial”.</p><button data-a="inst">Instalar</button>`)+(own()?'':``)+`<h2>Sua conta</h2>${db.nome?`<p>${e(db.nome)}</p>`:''}${db.anonimo?'<p>Seu perfil está só aqui. Para usar no ícone da tela inicial do iPhone ou em outro celular, copie seu acesso e cole lá em “Já tenho perfil sem conta”. Não mande esse código para ninguém.</p><button class="pri" data-a="levar">Copiar meu acesso</button> <button data-a="guardar">Guardar com Google</button> ':''}<button data-a="sair">Sair</button>`}
@@ -286,10 +293,12 @@ const selWd=v=>`<label for="f-wd">Dia da pelada<select id="f-wd" name="wd">${DIA
 const ft=(t='Salvar')=>`<div class="row"><button class="pri">${t}</button><button type="button" data-a="shut">Cancelar</button></div>`;
 const X='<div class="row"><button data-a="shut">Fechar</button></div>';
 const D={
-grupos:()=>{const eu={id:gid,name:gn(),wd:cfg().wd,time:cfg().time,n:own()?act().length:undefined},l=GR.filter(x=>x.id!==gid).concat({...GR.find(x=>x.id===gid),...eu}).sort((a,b)=>a.wd-b.wd||a.name.localeCompare(b.name,'pt')),on=l.filter(x=>!x.fora||x.id===gid),off=l.filter(x=>x.fora&&x.id!==gid),pode=own()&&db?.tira;
+grupos:()=>{const eu={id:gid,name:gn(),wd:cfg().wd,time:cfg().time,n:own()?act().length:undefined},l=GR.filter(x=>x.id!==gid).concat({...GR.find(x=>x.id===gid),...eu}).sort((a,b)=>a.wd-b.wd||a.name.localeCompare(b.name,'pt')),on=l.filter(x=>!x.fora||x.id===gid),off=l.filter(x=>x.fora&&x.id!==gid),pode=chefe()&&db?.tira;
   const inf=x=>[DIAS[x.wd],x.time&&'às '+x.time,x.n===undefined?'':x.n+(x.n===1?' pessoa':' pessoas')].filter(Boolean).join(', ');
-  return`<h3>Seus grupos</h3>${on.map(x=>`<div class="row" style="flex-wrap:nowrap;margin:6px 0 0"><button style="flex:1;min-width:0;justify-content:flex-start;text-align:left;height:auto" data-a="ir" data-i="${e(x.id)}" class="${x.id===gid?'on':''}"><span>${e(x.name)}<br><small>${e(inf(x))}</small></span></button>${pode&&on.length>1?`<button data-a="tiragr" data-i="${e(x.id)}" data-v="${e(x.name)}" aria-label="Excluir o grupo ${e(x.name)}">Excluir</button>`:''}</div>`).join('')}${pode&&off.length?`<h3 style="margin-top:18px">Excluídos</h3>${off.map(x=>`<div class="li"><span>${e(x.name)}<br><small>${e(inf(x))}</small></span><button data-a="voltagr" data-i="${e(x.id)}">Trazer de volta</button></div>`).join('')}`:''}<div class="row">${own()?'<button class="pri" data-a="dlg" data-i="ngrupo">Criar grupo</button>':''}<button data-a="shut">Fechar</button></div>`},
+  return`<h3>Seus grupos</h3>${on.map(x=>`<div class="row" style="flex-wrap:nowrap;margin:6px 0 0"><button style="flex:1;min-width:0;justify-content:flex-start;text-align:left;height:auto" data-a="ir" data-i="${e(x.id)}" class="${x.id===gid?'on':''}"><span>${e(x.name)}<br><small>${e(inf(x))}</small></span></button>${pode&&on.length>1?`<button data-a="tiragr" data-i="${e(x.id)}" data-v="${e(x.name)}" aria-label="Excluir o grupo ${e(x.name)}">Excluir</button>`:''}</div>`).join('')}${pode&&off.length?`<h3 style="margin-top:18px">Excluídos</h3>${off.map(x=>`<div class="li"><span>${e(x.name)}<br><small>${e(inf(x))}</small></span><button data-a="voltagr" data-i="${e(x.id)}">Trazer de volta</button></div>`).join('')}`:''}<div class="row">${chefe()?'<button class="pri" data-a="dlg" data-i="ngrupo">Criar grupo</button>':''}<button data-a="shut">Fechar</button></div>`},
 acesso:c=>`<h3>Seu acesso</h3><p>Segure no texto e copie tudo. Não mande para ninguém.</p><textarea readonly rows="6" aria-label="Código do acesso">${e(c)}</textarea><div class="row"><button data-a="shut">Fechar</button></div>`,
+adms:()=>{const l=act().filter(p=>p.id!==S.me&&p.id!==db.org()),pode=l.filter(p=>/^[A-Za-z0-9]{20,}$/.test(p.id)),nao=l.length-pode.length;
+  return`<h3>Administradores</h3><p>Eles marcam a pelada, sorteiam os times, anotam gols e passes, cuidam do elenco e veem o financeiro. Só você escolhe administradores e exclui grupo.</p>${pode.map(p=>`<div class="li">${pic(p.id)}<span>${e(p.name)}</span><button data-a="adm" data-i="${e(p.id)}" class="${isAdm(p.id)?'on':''}" aria-pressed="${isAdm(p.id)}">${isAdm(p.id)?'Administrador':'Tornar administrador'}</button></div>`).join('')||'<p class="mut">Ninguém entrou pelo convite ainda.</p>'}${nao?`<p class="mut">${nao===1?'1 jogador não aparece':nao+' jogadores não aparecem'} aqui porque ainda não ${nao===1?'entrou':'entraram'} pelo convite.</p>`:''}<div class="row"><button data-a="shut">Fechar</button></div>`},
 ngrupo:()=>`<form><h3>Criar grupo</h3>${inp('name','Nome do grupo','','text','required maxlength="40" placeholder="Limitados FC"')}<div class="two">${selWd(1)}${inp('time','Horário','','time')}</div>${inp('place','Local','','text','maxlength="80"')}<label for="f-txt">Jogadores, um por linha<textarea id="f-txt" name="txt" rows="6" placeholder="Cole a lista do WhatsApp"></textarea></label>${act().length?`<label class="ck" for="f-copy"><input type="checkbox" id="f-copy" name="copy">Trazer também os ${act().length} de ${e(gn())}</label>`:''}<p class="mut">Quem não tiver “diarista” na linha entra como mensalista. Cada grupo tem elenco, mensalidade, caixa e ranking separados.</p>${ft('Criar grupo')}</form>`,
 rk:()=>`<h3>Ranking</h3>${Object.entries(RK).map(([i,x])=>`<button style="width:100%;margin-top:6px;justify-content:flex-start" data-a="setrk" data-i="${i}" class="${S.metric===i?'on':''}">${x[0]}</button>`).join('')}${X}`,
 per:()=>{const ys=[...new Set([ds(new Date()).slice(0,4),...rounds().map(x=>x.k.slice(0,4))])].sort().reverse(),b=(p,t,y=yr())=>{const on=y===yr()&&p===S.pp,q=y==='tudo'?'tudo':y+(p?'-'+p:'');return`<button data-a="setper" data-i="${p}" data-v="${y}" class="${on?'on':''}" ${p&&!rounds().some(x=>inP(x.k,q))?'disabled':''}>${t}</button>`};
@@ -325,7 +334,7 @@ const nomes=txt=>{const seen={},out=[];let sec={};for(const ln of txt.split(/\n/
 const F={
 ngrupo(d){const ja=d.get('copy')?act():[],seen=new Set(ja.map(p=>norm(p.name))),pl=ja.map(({id,...p})=>[id,{...p,guest:false}]);for(const n of nomes(d.get('txt')))if(!seen.has(norm(n.name)))pl.push([uid(),{pos:'L',lv:3,guest:false,old:false,...n}]);
   const o={name:d.get('name').trim(),wd:+d.get('wd'),time:d.get('time'),place:d.get('place').trim()};toast('Criando o grupo…');db.cria(o,pl).then(id=>{ls.gid=id;toast(o.name+' criado, '+pl.length+' jogadores');S.tab='elenco';vai(id)}).catch(err)},
-player(d,id){const g=k=>d.get(k),eu=S.eu,k=own()?id||uid():db.uid,fn=g('pos'),ph=g('photo');
+player(d,id){const g=k=>d.get(k),eu=S.eu,k=own()?id||(eu&&!chefe()?db.uid:uid()):db.uid,fn=g('pos'),ph=g('photo');
   const o={pos:fn==='Goleiro'?'G':'L',fn:fn==='Linha'?'':fn,foot:g('foot'),num:g('num'),born:g('born'),since:g('since'),club:g('club').trim(),name:g('name').trim(),full:g('full').trim()};S.eu=0;
   if(own())Object.assign(o,{lv:+g('lv'),guest:!!g('guest'),old:false});
   else if(!DB.players[k])Object.assign(o,{lv:3,guest:g('tipo')==='d',old:false});
@@ -366,7 +375,8 @@ levar(){const c=db.acesso();navigator.clipboard.writeText(c).then(()=>toast('Ace
 sair(){if(!db.anonimo||sure('sair','Sem o Google, você perde o acesso ao seu perfil. Toque de novo para sair.'))db.sair()},
 limpar(){const eu=DB.players[S.me];if(!eu)return open_('me'),toast('Primeiro diga quem é você, para eu não apagar o seu.');if(!sure('limpar','Apaga todos, menos '+eu.name+'. Toque de novo.'))return;
   const jogou=rounds().length>0,l=P().filter(p=>p.id!==S.me&&(!jogou||!p.old));for(const p of l){if(jogou)save('players',p.id,{old:true});else{del('players',p.id);if(DB.att[attId(p.id)])del('att',attId(p.id))}}toast('Ficou só '+eu.name)},
-setme(d){S.me=d.v;saveMe();shut();render()},
+setme(d){S.me=d.v;saveMe();shut();render();marcaOrg()},
+adm(d){const on=!isAdm(d.i);db.admin(d.i,on).then(()=>{toast(nm(d.i)+(on?' agora é administrador':' não é mais administrador'));if(S.dlg?.[0]==='adms')open_('adms')}).catch(err)},
 pres(d){const a=A_(d.i);if(a.s===d.v)saveA(d.i,{s:'',t:0});else saveA(d.i,{s:d.v,t:Date.now()})},
 arr(d){saveA(d.i,{arr:A_(d.i).arr?0:Date.now()})},
 bb(d){saveA(d.i,{bb:A_(d.i).bb===d.v?'':d.v})},
@@ -378,7 +388,7 @@ paid(d){saveA(d.i,{pd:!A_(d.i).pd})},
 take(d){if(!DB.players[S.me])return own()?open_('me'):A.novo();items(l=>l.map(x=>x.id===d.i?{...x,by:x.by?'':S.me}:x))},
 delit(d){items(l=>l.filter(x=>x.id!==d.i))},
 nobbq(){if(sure('nobbq','Toque de novo para desmarcar.')){saveG({bbq:null});shut()}},
-arch(d){save('players',d.v,{old:true});shut()},
+arch(d){if(isAdm(d.v)){if(!chefe())return toast('Só o organizador tira um administrador do elenco.');db.admin(d.v,false).catch(err)}save('players',d.v,{old:true});shut()},
 draw(){if(teams().length&&!sure('draw','Isso troca os times atuais. Toque de novo para sortear.'))return;
   const f=cfg(),c=conf(),ar=day('att').filter(x=>x.arr&&DB.players[x.pid]).sort((a,b)=>a.arr-b.arr).map(x=>x.pid),pool=ar.length>1?ar:[...c.G,...c.L];
   const se=Object.fromEntries(season('ano').map(x=>[x.id,x])),str=i=>{const b=(DB.players[i].lv||3)*2,s=se[i];return s?.nc>2?(b+s.n)/2:b};
@@ -438,7 +448,7 @@ async function start(h){
   render();let to=setTimeout(bad,10000);
   if(window.claude?.use){const raw=await window.claude.use('db');db=raw&&noClaude(raw)}
   else{clearTimeout(to);try{db=await(await import('./site/firebase.js')).open(main,{onPhoto:render,onError:err,onGroups:(l,atual)=>{GR=l;gid=atual;if(S.dlg?.[0]==='grupos')open_('grupos')}})}catch(x){console.error(x);db=null}to=setTimeout(bad,10000)}
-  if(db?.link){S.me=db.owner?ls.mes?.[gid]||(gid in(ls.mes||{})?'':ls.me)||'':db.uid}
+  if(db?.link){S.me=db.chefe?ls.mes?.[gid]||(gid in(ls.mes||{})?'':ls.me)||'':db.uid}
   if(!db){clearTimeout(to);main.innerHTML='';return bad()}
   if(db.assets)assets=db.assets;else window.claude.use('assets').then(a=>assets=a).catch(()=>{});
   conecta(h,to)}
@@ -447,7 +457,7 @@ function vai(id){if(db.vai)return db.vai(id);gid=id;S.me=ls.mes?.[id]||(ls.me||'
 function conecta(h,to){
   [...subs,...fixos].forEach(u=>u());subs=[];fixos=[];subDate='';ready=false;for(const c in DB)DB[c]={};
   main.innerHTML='<div class="w"><p>Carregando o grupo…</p></div>';
-  let need=5;const seen={},ok=k=>{if(seen[k])return;seen[k]=1;if(!--need){clearTimeout(to);say('');ready=true;sub();render();if(h?.S?.dlg){open_(...h.S.dlg);for(const[i,v]of h.v||[]){const x=$(i);if(x)x.type==='checkbox'?x.checked=v:x.value=v}}}};
+  let need=5;const seen={},ok=k=>{if(seen[k])return;seen[k]=1;if(!--need){clearTimeout(to);say('');ready=true;sub();render();marcaOrg();if(h?.S?.dlg){open_(...h.S.dlg);for(const[i,v]of h.v||[]){const x=$(i);if(x)x.type==='checkbox'?x.checked=v:x.value=v}}}};
   fixos.push(listen(db.collection('players'),'players','',()=>ok('p')));
   for(const c of['pay','cash'])if(own())fixos.push(listen(db.collection(c),c,'',()=>ok(c)));else ok(c);
   fixos.push(listen(db.collection('games'),'games','',()=>{ok('g');sub()}));

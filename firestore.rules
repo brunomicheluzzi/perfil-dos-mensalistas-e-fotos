@@ -12,7 +12,10 @@ service cloud.firestore {
     }
 
     match /grupos/{g} {
-      function dono() { return logado() && get(/databases/$(db)/documents/grupos/$(g)).data.dono == request.auth.uid; }
+      // chefe: o organizador. dono: o organizador ou um administrador escolhido por ele em meta/admins.
+      function chefe() { return logado() && get(/databases/$(db)/documents/grupos/$(g)).data.dono == request.auth.uid; }
+      function admin() { return logado() && exists(/databases/$(db)/documents/grupos/$(g)/meta/admins) && request.auth.uid in get(/databases/$(db)/documents/grupos/$(g)/meta/admins).data.ids; }
+      function dono() { return chefe() || admin(); }
       function mudou() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
       // O código do grupo vai no link e funciona como chave: não dá para listar grupos dos outros.
@@ -21,7 +24,12 @@ service cloud.firestore {
       allow create: if google() && request.resource.data.keys().hasOnly(['dono']) && request.resource.data.dono == request.auth.uid
         && getAfter(/databases/$(db)/documents/sistema/dono).data.uid == request.auth.uid;
 
-      match /meta/{x} { allow read: if logado(); allow write: if dono(); }
+      match /meta/{x} {
+        allow read: if logado();
+        allow write: if chefe();
+        // Administrador muda as regras do jogo, mas não escolhe administradores nem exclui o grupo.
+        allow update: if x == 'config' && admin() && !('fora' in mudou());
+      }
       match /matches/{x} { allow read: if logado(); allow write: if dono(); }
       match /events/{x} { allow read: if logado(); allow write: if dono(); }
       match /pay/{x} { allow read, write: if dono(); }
