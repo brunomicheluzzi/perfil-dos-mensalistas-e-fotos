@@ -9,7 +9,10 @@ function instalavel(){
   if(iphone()){add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:'Futebol'})}
   else add('link',{rel:'manifest',href:'manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'site/icone-192.png'});
   add('meta',{name:'theme-color',content:'#323a45'});
-  navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+  // Saiu versão nova: o app recarrega sozinho, esperando fechar a janela que estiver aberta.
+  const sw=navigator.serviceWorker;if(!sw)return;
+  if(sw.controller)sw.addEventListener('controllerchange',()=>{const d=document.querySelector('dialog[open]');d?d.addEventListener('close',()=>setTimeout(()=>location.reload(),1500),{once:true}):location.reload()},{once:true});
+  sw.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{})}
 const iphone=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const noIcone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let convite=null;
@@ -109,4 +112,4 @@ export async function open(main,{onPhoto,onError,onGroups}){
     assets:{
       async upload(b){const d=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)}),r=F.doc(F.collection(fs,base+'photos'));await F.setDoc(r,{d});fotos[r.id]=d;return{id:r.id}},
       delete:id=>F.deleteDoc(F.doc(fs,base+'photos/'+id)),
-      src(id){if(!(id in fotos)){fotos[id]='';F.getDoc(F.doc(fs,base+'photos/'+id)).then(s=>{const d=s.data()?.d||'';if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d)){fotos[id]=d;onPhoto()}}).catch(()=>{delete fotos[id]})}return fotos[id]}}}}
+      src(id){if(!(id in fotos)){fotos[id]='';F.getDoc(F.doc(fs,base+'photos/'+id)).then(s=>{const d=s.data()?.d||'';if(/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(d)){fotos[id]=d;onPhoto()}}).catch(()=>{delete fotos[id]})}return fotos[id]}}}}
