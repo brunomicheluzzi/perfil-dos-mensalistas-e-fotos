@@ -63,7 +63,7 @@ input[type=checkbox]{width:22px;min-height:22px;height:22px;margin:0;flex:none;a
 .tag{font-weight:600;padding:6px 10px;border-radius:8px;background:var(--soft);color:var(--ink)}
 .step button{min-width:44px;padding-inline:8px}.av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;display:block}.shirts .av{margin:0 auto 2px;border:2px solid #fff}.big{width:112px;height:112px;margin-bottom:10px}
 .step{display:flex;align-items:center;gap:4px}.step .v{width:54px;padding:0;font-size:18px}
-.shirts .eu{cursor:pointer}
+.shirts .eu{display:block;border:0;border-radius:8px;background:none;padding:0;min-height:0;width:100%;font-weight:400;color:inherit;text-align:center;font-size:13px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shirts .eu>*{pointer-events:none}
 .esc{width:46px;height:46px;object-fit:contain;display:block;border-radius:8px}.esc.gr{width:96px;height:96px;margin-bottom:10px}#esc:not(:empty){flex:none;margin-right:12px}
 .cargo{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#2a7f74;color:#fff;font-size:12px;font-weight:600}
 </style></head><body>
@@ -197,7 +197,7 @@ const V={
 jogo(){const k=cur(),g=game(k),i=info(k),c=conf(),f=cfg(),all=[...c.G,...c.L],slots=Math.max(0,Math.min(f.per*2+2,14)-all.length);
   let h=`<section class="pitch"><div class="w"><div class="top"><button class="gh" data-a="wk" data-i="-7" aria-label="Rodada anterior">‹</button><button class="gh" data-a="dlg" data-i="round">Editar pelada</button><button class="gh" data-a="wk" data-i="7" aria-label="Próxima rodada">›</button></div>
   <h1>${e(nice(i.on))}</h1><p>${g.off?'Rodada cancelada':e([i.time||'Horário a definir',i.place||'Local a definir'].join(', '))}${g.status==='done'?'. Rodada encerrada':''}</p>
-  <div class="shirts">${all.map(x=>{const c=(pic(x)||shirt(DB.players[x].pos==='G'?'#ffffff':'#5fd0bf'))+e(nm(x));return x===S.me?`<div class="eu" role="button" tabindex="0" data-a="dlg" data-i="naovou" aria-label="${e(nm(x))}, você está confirmado. Toque se não puder ir">${c}</div>`:`<div>${c}</div>`}).join('')}${Array(slots).fill(`<div>${shirt('none',1)}vaga</div>`).join('')}</div>
+  <div class="shirts">${all.map(x=>{const c=(pic(x)||shirt(DB.players[x].pos==='G'?'#ffffff':'#5fd0bf'))+e(nm(x));return x===S.me||own()?`<button class="eu" data-a="dlg" data-i="${x===S.me?'naovou':'vaiele'}" data-v="${e(x)}" aria-label="${e(nm(x))}, confirmado. Toque para mudar">${c}</button>`:`<div>${c}</div>`}).join('')}${Array(slots).fill(`<div>${shirt('none',1)}vaga</div>`).join('')}</div>
   </div></section><div class="w">`;
   if(g.off)return h+`<div class="note">Esta pelada foi cancelada. Para voltar atrás, toque em Editar pelada.</div></div>`;
   if(cur()!==auto())h+=`<div class="row"><button data-a="now">Voltar para a rodada atual</button></div>`;
@@ -468,7 +468,7 @@ async function start(h){
   render();let to=setTimeout(bad,10000);
   if(window.claude?.use){const raw=await window.claude.use('db');db=raw&&noClaude(raw)}
   else{clearTimeout(to);try{db=await(await import('./site/firebase.js')).open(main,{onPhoto:render,onError:err,onGroups:(l,atual)=>{GR=l;gid=atual;if(S.dlg?.[0]==='grupos')open_('grupos')}})}catch(x){console.error(x);db=null}to=setTimeout(bad,10000)}
-  if(db?.link){S.me=db.chefe?ls.mes?.[gid]||(gid in(ls.mes||{})?'':ls.me)||'':db.uid}
+  if(db?.link){S.me=db.chefe?ls.mes?.[gid]||(gid in(ls.mes||{})?'':ls.me)||db.org?.()||'':db.uid}
   if(!db){clearTimeout(to);main.innerHTML='';return bad()}
   if(db.assets)assets=db.assets;else window.claude.use('assets').then(a=>assets=a).catch(()=>{});
   conecta(h,to)}
